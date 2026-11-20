@@ -1250,9 +1250,9 @@ html[data-theme="dark"] .grain { mix-blend-mode: screen; opacity: calc(var(--c-n
 }
 .ghost-line {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 5px;
+  gap: 0;
 }
 .ghost-tiles span {
   aspect-ratio: 1;
@@ -1299,12 +1299,11 @@ html[data-theme="dark"] .grain { mix-blend-mode: screen; opacity: calc(var(--c-n
 }
 .guess-line {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 4px;
+  gap: 0;
   min-width: 0;
 }
-.guess-line .couplet-line-label { font-size: 9px; }
 
 .guess-who {
   min-width: 0;
@@ -1701,9 +1700,9 @@ html[data-theme="dark"] .grain { mix-blend-mode: screen; opacity: calc(var(--c-n
 }
 .preview-line {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 5px;
+  gap: 0;
 }
 .preview-tiles {
   display: grid;

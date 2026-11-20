@@ -944,8 +944,8 @@ function answerCoupletMarkup(answer) {
     `<span style="--i:${i}">${esc(ch)}</span>`).join('');
   return `
     <div class="answer-couplet">
-      <div class="answer-line"><span class="answer-label">上</span><span class="answer-chars">${chars(answer.upper)}</span></div>
-      <div class="answer-line"><span class="answer-label">下</span><span class="answer-chars">${chars(answer.lower)}</span></div>
+      <div class="answer-line"><span class="answer-chars">${chars(answer.upper)}</span></div>
+      <div class="answer-line"><span class="answer-chars">${chars(answer.lower)}</span></div>
     </div>`;
 }
 
@@ -1058,8 +1058,8 @@ function boardEmptyMarkup(r, isHost) {
   return `
     <div class="board-empty">
       <div class="ghost-couplet" style="--len:${len}">
-        <div class="ghost-line"><span class="couplet-line-label">上</span><div class="ghost-tiles" style="--len:${len}">${ghosts}</div></div>
-        <div class="ghost-line"><span class="couplet-line-label">下</span><div class="ghost-tiles" style="--len:${len}">${ghosts}</div></div>
+        <div class="ghost-line"><div class="ghost-tiles" style="--len:${len}">${ghosts}</div></div>
+        <div class="ghost-line"><div class="ghost-tiles" style="--len:${len}">${ghosts}</div></div>
       </div>
       <p>第一联，会是谁的？</p>
       <small>${hidden
@@ -1094,8 +1094,8 @@ function guessRowMarkup(g, opts = {}) {
         <b>${mine ? '我' : esc(g.playerName)}</b>
       </div>
       <div class="guess-couplet">
-        <div class="guess-line"><span class="couplet-line-label">上</span><div class="guess-tiles" style="--len:${len}">${tilesMarkup(g.upper, upperMarks)}</div></div>
-        <div class="guess-line"><span class="couplet-line-label">下</span><div class="guess-tiles" style="--len:${len}">${tilesMarkup(g.lower, lowerMarks)}</div></div>
+        <div class="guess-line"><div class="guess-tiles" style="--len:${len}">${tilesMarkup(g.upper, upperMarks)}</div></div>
+        <div class="guess-line"><div class="guess-tiles" style="--len:${len}">${tilesMarkup(g.lower, lowerMarks)}</div></div>
       </div>
       <div class="guess-stats" aria-label="${summary.correct} 个字位皆对，${summary.present} 个字有字错位">
         <b class="s-correct">✓${summary.correct}</b> <b class="s-present">◐${summary.present}</b>
@@ -1154,8 +1154,8 @@ function previewCoupletMarkup(raw, len) {
   const lower = chars.slice(len, len * 2).join('');
   return `
     <div class="preview-couplet">
-      <div class="preview-line"><span class="couplet-line-label">上</span><div class="preview-tiles" style="--len:${len}">${previewLineMarkup(upper, len)}</div></div>
-      <div class="preview-line"><span class="couplet-line-label">下</span><div class="preview-tiles" style="--len:${len}">${previewLineMarkup(lower, len)}</div></div>
+      <div class="preview-line"><div class="preview-tiles" style="--len:${len}">${previewLineMarkup(upper, len)}</div></div>
+      <div class="preview-line"><div class="preview-tiles" style="--len:${len}">${previewLineMarkup(lower, len)}</div></div>
     </div>`;
 }
 
@@ -1790,8 +1790,8 @@ function archiveRoundMarkup(h) {
         <span>${headMeta}</span>
       </div>
       <div class="history-poem">
-        <p><span>上</span>${esc(h.answer.upper)}</p>
-        <p><span>下</span>${esc(h.answer.lower)}</p>
+        <p>${esc(h.answer.upper)}</p>
+        <p>${esc(h.answer.lower)}</p>
       </div>
       <p class="history-result">${result}</p>
     </article>`;
@@ -1876,10 +1876,8 @@ function drawArchiveCanvas() {
     }
     ctx.fillStyle = ink;
     ctx.font = '600 38px "Noto Serif SC", "Songti SC", serif';
-    ctx.fillText(`上  ${h.answer.upper}`, PAD, y);
-    y += 54;
-    ctx.fillText(`下  ${h.answer.lower}`, PAD, y);
-    y += 66;
+    ctx.fillText(`${h.answer.upper} ${h.answer.lower}`, PAD, y);
+    y += 64;
     ctx.fillStyle = h.winnerName ? accent : inkSoft;
     ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(practice
