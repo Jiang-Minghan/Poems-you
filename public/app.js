@@ -170,6 +170,13 @@ function applyPalette(index, animate = true) {
   for (const [key, value] of Object.entries(palette.vars || {})) {
     rootEl.style.setProperty(`--c-${key}`, value);
   }
+  const source = Array.isArray(palette.source) && palette.source.length
+    ? palette.source
+    : [palette.vars?.paper, palette.vars?.accent, palette.vars?.present, palette.vars?.correct];
+  for (let i = 0; i < 5; i += 1) {
+    const color = source[Math.min(i, source.length - 1)] || palette.vars?.paper || 'transparent';
+    rootEl.style.setProperty(`--p${i + 1}`, color);
+  }
   rootEl.dataset.theme = palette.mode === 'dark' ? 'dark' : 'light';
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta && palette.vars?.bg) themeMeta.setAttribute('content', palette.vars.bg);
