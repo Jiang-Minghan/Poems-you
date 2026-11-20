@@ -312,6 +312,7 @@ export async function createGameServer(options = {}) {
       code: room.code,
       hostId: host ? host.id : null,
       hostName: host ? host.name : null,
+      practice: !!room.practice,
       players,
       round: publicRound(room, meta, viewer),
       events: room.events.slice(-8),
@@ -384,6 +385,7 @@ export async function createGameServer(options = {}) {
       updatedAt: now(),
       hostId: null,
       paletteIndex: 0,
+      practice: !!withBotHost,
       players: new Map(),
       round: emptyRound(),
       events: [],
@@ -507,8 +509,12 @@ export async function createGameServer(options = {}) {
       .find(p => p && !p.isBot) || null;
     if (winner) {
       room.round.winnerId = winner.id;
-      room.hostId = winner.id;
-      addEvent(room, 'win', `${winner.name} 第一个猜中，成为新席主`);
+      if (room.practice) {
+        addEvent(room, 'win', `${winner.name} 猜中了，诗灵继续铺纸`);
+      } else {
+        room.hostId = winner.id;
+        addEvent(room, 'win', `${winner.name} 第一个猜中，成为新席主`);
+      }
     } else {
       room.round.winnerId = null;
       addEvent(room, 'end', '本局结束，无人猜中');

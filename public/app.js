@@ -812,7 +812,7 @@ function captureFocus() {
 
 function transferCandidates() {
   const st = app.state;
-  if (!st) return [];
+  if (!st || st.practice) return [];
   return st.players.filter(p => !p.isBot && p.online && p.id !== st.hostId);
 }
 
@@ -1017,9 +1017,13 @@ function revealMarkup() {
         ${answerCoupletMarkup(r.answer)}
         <div class="answer-meta">${meta ? esc(meta) : '未记出处'}</div>
         <p class="reveal-story">
-          ${winner
-            ? `<b>${esc(winner.name)}</b> 第一个猜中，接过出题权。${winner.id === app.meId ? '现在，轮到你出联。' : '等新席主铺开下一局。'}`
-            : '本局结束，没有人猜中。席主可以再开一局。'}
+          ${st.practice
+            ? (winner
+              ? '你猜中了。诗灵会继续铺下一联。'
+              : '这一局结束了。诗灵会继续铺下一联。')
+            : (winner
+              ? `<b>${esc(winner.name)}</b> 第一个猜中，接过出题权。${winner.id === app.meId ? '现在，轮到你出联。' : '等新席主铺开下一局。'}`
+              : '本局结束，没有人猜中。席主可以再开一局。')}
         </p>
         <div class="reveal-actions">${actions}</div>
       </div>
@@ -1740,6 +1744,7 @@ function openHelp() {
       <li><span class="rule-num">3</span><span>每人猜测次数不限。猜中或放弃会结束你自己的本局；所有猜题人都结束，或席主强制结束，本局才结束。席主强制结束时，若已有人猜中，第一个猜中的人接任席主；否则席主不变。</span></li>
       <li><span class="rule-num">4</span><span>已结束的人可以查看任何人的落笔；还在猜的人只能查看还在猜的人的落笔。放弃会立刻看到答案。</span></li>
       <li><span class="rule-num">5</span><span>邀请码是同一席的钥匙，把入席链接发给朋友即可。开局前席主可以把出题权交给别人。</span></li>
+      <li><span class="rule-num">6</span><span>单人练习没有席主交接：诗灵一直出题，猜中或放弃后点「请诗灵再出一联」继续。</span></li>
     </ul>
     <div class="modal-legend">
       <span class="legend-pair"><span class="mini-tile absent">×</span> 无此字</span>
