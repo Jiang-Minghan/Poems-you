@@ -617,6 +617,8 @@ function renderRoom(opts = {}) {
   const st = app.state;
   $('#room-code').textContent = st.code;
   $('#player-count').textContent = playerCountText(st);
+  const chatPanel = $('#chat-panel');
+  if (chatPanel) chatPanel.hidden = !!st.practice;
   renderPlayers();
   renderEvents();
   renderChat();

@@ -745,6 +745,7 @@ export async function createGameServer(options = {}) {
       const player = requirePlayer(room, body.token);
 
       if (action === 'chat' && req.method === 'POST') {
+        if (room.practice) throw new HttpError(403, 'no_chat', '单人练习没有席间闲话。');
         const text = normalizeChat(body.text);
         if (!text) throw new HttpError(400, 'empty_chat', '写一句话再送出。');
         room.chat.push({
