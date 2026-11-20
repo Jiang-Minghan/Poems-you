@@ -527,24 +527,22 @@ export async function createGameServer(options = {}) {
       addEvent(room, 'end', '本局结束，无人猜中');
       if (!keepHost) ensureHostOnline(room);
     }
-    if (!room.practice) {
-      const winnerGuesses = winner
-        ? room.round.guesses.filter(g => g.playerId === winner.id).length
-        : 0;
-      room.history.push({
-        number: room.round.number,
-        length: room.round.length,
-        answer: { ...room.round.answer },
-        setterId: room.round.setterId,
-        setterName: room.round.setterName,
-        winnerId: winner ? winner.id : null,
-        winnerName: winner ? winner.name : null,
-        winnerGuessCount: winnerGuesses,
-        startedAt: room.round.startedAt,
-        endedAt: room.round.endedAt,
-      });
-      if (room.history.length > 60) room.history.splice(0, room.history.length - 60);
-    }
+    const winnerGuesses = winner
+      ? room.round.guesses.filter(g => g.playerId === winner.id).length
+      : 0;
+    room.history.push({
+      number: room.round.number,
+      length: room.round.length,
+      answer: { ...room.round.answer },
+      setterId: room.round.setterId,
+      setterName: room.round.setterName,
+      winnerId: winner ? winner.id : null,
+      winnerName: winner ? winner.name : null,
+      winnerGuessCount: winnerGuesses,
+      startedAt: room.round.startedAt,
+      endedAt: room.round.endedAt,
+    });
+    if (room.history.length > 60) room.history.splice(0, room.history.length - 60);
     room.updatedAt = now();
     return true;
   }

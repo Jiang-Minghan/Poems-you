@@ -620,7 +620,7 @@ function renderRoom(opts = {}) {
   const chatPanel = $('#chat-panel');
   if (chatPanel) chatPanel.hidden = !!st.practice;
   const historyBtn = $('#history-btn');
-  if (historyBtn) historyBtn.hidden = !!st.practice;
+  if (historyBtn) historyBtn.hidden = false;
   renderPlayers();
   renderEvents();
   renderChat();
@@ -989,6 +989,9 @@ function revealMarkup() {
   const st = app.state;
   const r = st.round;
   const winner = r.winnerId ? st.players.find(p => p.id === r.winnerId) : null;
+  const practiceTries = winner
+    ? r.guesses.filter(g => g.playerId === winner.id).length
+    : 0;
   const isHost = st.hostId === app.meId;
   const hostIsBot = st.hostId === 'bot-poet';
   const meta = r.answerMeta && (r.answerMeta.author || r.answerMeta.title)
@@ -1023,7 +1026,7 @@ function revealMarkup() {
         <p class="reveal-story">
           ${st.practice
             ? (winner
-              ? '你猜中了。诗灵会继续铺下一联。'
+              ? `你用了 ${practiceTries} 次猜中。诗灵会继续铺下一联。`
               : '这一局结束了。诗灵会继续铺下一联。')
             : (winner
               ? `<b>${esc(winner.name)}</b> 第一个猜中，接过出题权。${winner.id === app.meId ? '现在，轮到你出联。' : '等新席主铺开下一局。'}`
@@ -1776,7 +1779,9 @@ function archiveRounds() {
 function archiveRoundMarkup(h) {
   const lenLabel = h.length === 5 ? '五言' : '七言';
   const winner = h.winnerName
-    ? `${esc(h.winnerName)} · ${h.winnerGuessCount} 次`
+    ? (app.state?.practice
+      ? `你 · ${h.winnerGuessCount} 次`
+      : `${esc(h.winnerName)} · ${h.winnerGuessCount} 次`)
     : '无人猜中';
   return `
     <article class="history-round">
@@ -1788,7 +1793,7 @@ function archiveRoundMarkup(h) {
         <p><span>上</span>${esc(h.answer.upper)}</p>
         <p><span>下</span>${esc(h.answer.lower)}</p>
       </div>
-      <p class="history-result">最快：${winner}</p>
+      <p class="history-result">${app.state?.practice ? '答对：' : '最快：'}${winner}</p>
     </article>`;
 }
 
@@ -1873,7 +1878,7 @@ function drawArchiveCanvas() {
     ctx.fillStyle = h.winnerName ? accent : inkSoft;
     ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(h.winnerName
-      ? `最快：${h.winnerName} · ${h.winnerGuessCount} 次`
+      ? `${app.state?.practice ? '答对' : '最快'}：${app.state?.practice ? '你' : h.winnerName} · ${h.winnerGuessCount} 次`
       : '最快：无人猜中', PAD, y);
     y += 44;
     ctx.strokeStyle = line;
