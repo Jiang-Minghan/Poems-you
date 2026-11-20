@@ -619,6 +619,8 @@ function renderRoom(opts = {}) {
   $('#player-count').textContent = playerCountText(st);
   const chatPanel = $('#chat-panel');
   if (chatPanel) chatPanel.hidden = !!st.practice;
+  const historyBtn = $('#history-btn');
+  if (historyBtn) historyBtn.hidden = !!st.practice;
   renderPlayers();
   renderEvents();
   renderChat();
@@ -1205,6 +1207,7 @@ function updateGuessCount() {
 function bindRoom() {
   $('#copy-code').addEventListener('click', copyInvite);
   $('#help-btn').addEventListener('click', openHelp);
+  $('#history-btn').addEventListener('click', openArchive);
   $('#leave-btn').addEventListener('click', confirmLeave);
   $('#brand-home').addEventListener('click', confirmLeave);
 
@@ -1764,6 +1767,161 @@ function openHelp() {
     confirmLabel: '知道了',
     showCancel: false,
   });
+}
+
+function archiveRounds() {
+  return [...(app.state?.history || [])].reverse();
+}
+
+function archiveRoundMarkup(h) {
+  const lenLabel = h.length === 5 ? '五言' : '七言';
+  const winner = h.winnerName
+    ? `${esc(h.winnerName)} · ${h.winnerGuessCount} 次`
+    : '无人猜中';
+  return `
+    <article class="history-round">
+      <div class="history-round-head">
+        <b>第 ${h.number} 局</b>
+        <span>${lenLabel} · 出题：${esc(h.setterName || '未知')}</span>
+      </div>
+      <div class="history-poem">
+        <p><span>上</span>${esc(h.answer.upper)}</p>
+        <p><span>下</span>${esc(h.answer.lower)}</p>
+      </div>
+      <p class="history-result">最快：${winner}</p>
+    </article>`;
+}
+
+function openArchive() {
+  const rounds = archiveRounds();
+  const body = `
+    <div class="history-recap">
+      <p class="history-intro">房间 ${esc(app.roomCode || '')} · 已结束 ${rounds.length} 局</p>
+      ${rounds.length
+        ? `<div class="history-list">${rounds.map(archiveRoundMarkup).join('')}</div>
+           <div class="history-actions">
+             <button type="button" class="btn quiet" id="history-save">保存图片</button>
+             <button type="button" class="btn quiet" id="history-share">分享</button>
+           </div>`
+        : '<p class="history-empty">还没有结束的局。猜完一局，这里会留下诗、出题人和最快猜中的人。</p>'}
+    </div>`;
+  openDialog({
+    eyebrow: '回溯',
+    title: '每一局，都留了痕。',
+    body,
+    showCancel: false,
+    confirmLabel: '关上',
+  });
+  if (!rounds.length) return;
+  $('#history-save')?.addEventListener('click', () => saveArchiveImage(false));
+  $('#history-share')?.addEventListener('click', () => saveArchiveImage(true));
+}
+
+function archiveColor(name, fallback) {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
+function drawArchiveCanvas() {
+  const rounds = archiveRounds();
+  const W = 1080;
+  const PAD = 64;
+  const ITEM_H = 280;
+  const H = 220 + Math.max(1, rounds.length) * ITEM_H + 90;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const paper = archiveColor('--c-paper', '#f7efeb');
+  const ink = archiveColor('--c-ink', '#3b2c27');
+  const inkSoft = archiveColor('--c-inkSoft', '#6a5d58');
+  const accent = archiveColor('--c-accent', '#8a5b50');
+  const line = archiveColor('--c-line', '#ddd4d0');
+
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, W, 12);
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = ink;
+  ctx.font = '600 52px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText('诗光与你 · 回溯', PAD, 68);
+  ctx.fillStyle = inkSoft;
+  ctx.font = '22px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.fillText(`房间 ${app.roomCode || ''} · 已结束 ${rounds.length} 局`, PAD, 140);
+
+  let y = 200;
+  if (!rounds.length) {
+    ctx.fillStyle = inkSoft;
+    ctx.font = '26px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('还没有结束的局。', PAD, y);
+  }
+  for (const h of rounds) {
+    ctx.fillStyle = accent;
+    ctx.font = '600 26px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(`第 ${h.number} 局 · ${h.length === 5 ? '五言' : '七言'}`, PAD, y);
+    ctx.fillStyle = inkSoft;
+    ctx.font = '20px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(`出题：${h.setterName || '未知'}`, PAD, y + 38);
+    y += 82;
+    ctx.fillStyle = ink;
+    ctx.font = '600 38px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(`上  ${h.answer.upper}`, PAD, y);
+    y += 54;
+    ctx.fillText(`下  ${h.answer.lower}`, PAD, y);
+    y += 66;
+    ctx.fillStyle = h.winnerName ? accent : inkSoft;
+    ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(h.winnerName
+      ? `最快：${h.winnerName} · ${h.winnerGuessCount} 次`
+      : '最快：无人猜中', PAD, y);
+    y += 44;
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PAD, y);
+    ctx.lineTo(W - PAD, y);
+    ctx.stroke();
+    y += 22;
+  }
+
+  ctx.fillStyle = inkSoft;
+  ctx.font = '18px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.fillText('诗光与你 · 同席成诗', PAD, H - 52);
+  return canvas;
+}
+
+function saveArchiveImage(share) {
+  const canvas = drawArchiveCanvas();
+  const filename = `诗光与你-回溯-${app.roomCode || 'room'}.png`;
+  canvas.toBlob(async blob => {
+    if (!blob) {
+      toast('图片生成失败，再试一次。', 'error');
+      return;
+    }
+    if (share && navigator.share && typeof File !== 'undefined') {
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: '诗光与你 · 回溯',
+            text: `房间 ${app.roomCode || ''} 的每一局。`,
+          });
+          return;
+        } catch {}
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(share ? '已保存图片，可手动分享。' : '回溯图片已保存。');
+  }, 'image/png');
 }
 
 /* ------------------------------------------------------------------ *

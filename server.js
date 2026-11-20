@@ -92,6 +92,8 @@ function emptyRound(number = 0, length = 7) {
     outcomes: new Map(),
     solvers: [],
     winnerId: null,
+    setterId: null,
+    setterName: null,
     startedAt: null,
     endedAt: null,
   };
@@ -317,6 +319,7 @@ export async function createGameServer(options = {}) {
       round: publicRound(room, meta, viewer),
       events: room.events.slice(-8),
       chat: (room.chat || []).slice(-40),
+      history: (room.history || []).slice(-30),
       paletteIndex: room.paletteIndex,
       serverNow: now(),
     };
@@ -390,6 +393,7 @@ export async function createGameServer(options = {}) {
       round: emptyRound(),
       events: [],
       chat: [],
+      history: [],
       streams: new Set(),
       usedAnswers: new Set(),
     };
@@ -467,10 +471,13 @@ export async function createGameServer(options = {}) {
       throw new HttpError(400, 'bad_length', '谜底要上下句字数相同，且各为五字或七字。');
     }
     const answerText = { upper: checked.upper.text, lower: checked.lower.text };
+    const setter = room.players.get(room.hostId);
     room.round = {
       ...emptyRound(room.round.number + 1, len),
       status: 'playing',
       answer: answerText,
+      setterId: room.hostId,
+      setterName: setter ? setter.name : (byBot ? BOT_NAME : null),
       startedAt: now(),
     };
     room.usedAnswers.add(coupletKey(answerText.upper, answerText.lower));
@@ -519,6 +526,24 @@ export async function createGameServer(options = {}) {
       room.round.winnerId = null;
       addEvent(room, 'end', '本局结束，无人猜中');
       if (!keepHost) ensureHostOnline(room);
+    }
+    if (!room.practice) {
+      const winnerGuesses = winner
+        ? room.round.guesses.filter(g => g.playerId === winner.id).length
+        : 0;
+      room.history.push({
+        number: room.round.number,
+        length: room.round.length,
+        answer: { ...room.round.answer },
+        setterId: room.round.setterId,
+        setterName: room.round.setterName,
+        winnerId: winner ? winner.id : null,
+        winnerName: winner ? winner.name : null,
+        winnerGuessCount: winnerGuesses,
+        startedAt: room.round.startedAt,
+        endedAt: room.round.endedAt,
+      });
+      if (room.history.length > 60) room.history.splice(0, room.history.length - 60);
     }
     room.updatedAt = now();
     return true;

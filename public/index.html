@@ -23,6 +23,10 @@
       <path d="M9.6 9a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.7v.3"></path>
       <path d="M12 17h.01"></path>
     </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8"></circle>
+      <path d="M12 7v5l3 2"></path>
+    </symbol>
     <symbol id="i-door" viewBox="0 0 24 24">
       <path d="M10 4H5v16h5"></path>
       <path d="M14 8l4 4-4 4M18 12H9"></path>
@@ -133,6 +137,10 @@
             <span class="code-label">邀请码</span>
             <b id="room-code">----</b>
             <svg class="icon tiny"><use href="#i-copy"></use></svg>
+          </button>
+          <button type="button" id="history-btn" class="icon-btn" aria-label="回溯" title="回溯">
+            <svg class="icon"><use href="#i-clock"></use></svg>
+            <span>回溯</span>
           </button>
           <button type="button" id="help-btn" class="icon-btn" aria-label="怎么玩" title="怎么玩">
             <svg class="icon"><use href="#i-help"></use></svg>
