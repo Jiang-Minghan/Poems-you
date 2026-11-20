@@ -640,7 +640,7 @@ function hostHint() {
   }
   if (st.round.status === 'playing') {
     if (isHost) return '你在出题席。等所有人猜完或放弃，或直接结束本局。';
-    if (st.round.viewer?.canSeeAll) return '你已结束本局，可以查看所有人的落笔。';
+    if (st.round.viewer?.canSeeAll) return '你已结束本局，可以查看所有人的笔迹。';
     return '还在猜的人，只能查看还在猜的人的落笔。';
   }
   return isHost ? '可以再开一局，或把出题权交出去。' : `等 ${st.hostName || '席主'} 铺开下一局。`;
