@@ -1027,7 +1027,7 @@ function revealMarkup() {
           ${st.practice
             ? (winner
               ? `你用了 ${practiceTries} 次猜中。诗灵会继续铺下一联。`
-              : '这一局结束了。诗灵会继续铺下一联。')
+              : '这一局未猜中。诗灵会继续铺下一联。')
             : (winner
               ? `<b>${esc(winner.name)}</b> 第一个猜中，接过出题权。${winner.id === app.meId ? '现在，轮到你出联。' : '等新席主铺开下一局。'}`
               : '本局结束，没有人猜中。席主可以再开一局。')}
@@ -1778,22 +1778,22 @@ function archiveRounds() {
 
 function archiveRoundMarkup(h) {
   const lenLabel = h.length === 5 ? '五言' : '七言';
-  const winner = h.winnerName
-    ? (app.state?.practice
-      ? `你 · ${h.winnerGuessCount} 次`
-      : `${esc(h.winnerName)} · ${h.winnerGuessCount} 次`)
-    : '无人猜中';
+  const practice = !!app.state?.practice;
+  const headMeta = practice ? lenLabel : `${lenLabel} · 出题：${esc(h.setterName || '未知')}`;
+  const result = practice
+    ? (h.winnerName ? `${h.winnerGuessCount} 次猜中` : '未猜中')
+    : (h.winnerName ? `最快：${esc(h.winnerName)} · ${h.winnerGuessCount} 次` : '最快：无人猜中');
   return `
     <article class="history-round">
       <div class="history-round-head">
         <b>第 ${h.number} 局</b>
-        <span>${lenLabel} · 出题：${esc(h.setterName || '未知')}</span>
+        <span>${headMeta}</span>
       </div>
       <div class="history-poem">
         <p><span>上</span>${esc(h.answer.upper)}</p>
         <p><span>下</span>${esc(h.answer.lower)}</p>
       </div>
-      <p class="history-result">${app.state?.practice ? '答对：' : '最快：'}${winner}</p>
+      <p class="history-result">${result}</p>
     </article>`;
 }
 
@@ -1862,13 +1862,18 @@ function drawArchiveCanvas() {
     ctx.fillText('还没有结束的局。', PAD, y);
   }
   for (const h of rounds) {
+    const practice = !!app.state?.practice;
     ctx.fillStyle = accent;
     ctx.font = '600 26px "Noto Serif SC", "Songti SC", serif';
     ctx.fillText(`第 ${h.number} 局 · ${h.length === 5 ? '五言' : '七言'}`, PAD, y);
-    ctx.fillStyle = inkSoft;
-    ctx.font = '20px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(`出题：${h.setterName || '未知'}`, PAD, y + 38);
-    y += 82;
+    if (!practice) {
+      ctx.fillStyle = inkSoft;
+      ctx.font = '20px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(`出题：${h.setterName || '未知'}`, PAD, y + 38);
+      y += 82;
+    } else {
+      y += 46;
+    }
     ctx.fillStyle = ink;
     ctx.font = '600 38px "Noto Serif SC", "Songti SC", serif';
     ctx.fillText(`上  ${h.answer.upper}`, PAD, y);
@@ -1877,9 +1882,9 @@ function drawArchiveCanvas() {
     y += 66;
     ctx.fillStyle = h.winnerName ? accent : inkSoft;
     ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(h.winnerName
-      ? `${app.state?.practice ? '答对' : '最快'}：${app.state?.practice ? '你' : h.winnerName} · ${h.winnerGuessCount} 次`
-      : '最快：无人猜中', PAD, y);
+    ctx.fillText(practice
+      ? (h.winnerName ? `${h.winnerGuessCount} 次猜中` : '未猜中')
+      : (h.winnerName ? `最快：${h.winnerName} · ${h.winnerGuessCount} 次` : '最快：无人猜中'), PAD, y);
     y += 44;
     ctx.strokeStyle = line;
     ctx.lineWidth = 1;
