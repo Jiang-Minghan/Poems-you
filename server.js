@@ -15,7 +15,6 @@ const DATA_DIR = path.join(HERE, 'data');
 const MAX_PLAYERS = 12;
 const NAME_MAX = 12;
 const BODY_LIMIT = 16 * 1024;
-const ROOM_IDLE_MS = 2 * 60 * 60 * 1000;
 const ROOM_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const OFFLINE_GRACE_MS = 30000;
 const SSE_HEARTBEAT_MS = 15000;
@@ -382,10 +381,11 @@ export async function createGameServer(options = {}) {
     const t = now();
     for (const room of rooms.values()) {
       const hasHumans = [...room.players.values()].some(p => !p.isBot);
-      const active = room.streams.size > 0;
       if (!hasHumans) {
+        // 所有人都主动离席，房间已空。
         deleteRoom(room);
-      } else if ((!active && t - room.updatedAt > ROOM_IDLE_MS) || t - room.createdAt > ROOM_MAX_AGE_MS) {
+      } else if (t - room.createdAt > ROOM_MAX_AGE_MS) {
+        // 只保留 12 小时硬上限；全员离线不触发清房。
         deleteRoom(room);
       }
     }
