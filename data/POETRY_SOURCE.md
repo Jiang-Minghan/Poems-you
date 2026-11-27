@@ -35,6 +35,7 @@
 在游戏根目录运行：
 
 ```bash
+npm install --prefix tools opencc-js
 node tools/build-poetry-corpus.mjs "D:/path/to/chinese-poetry-master" ./data/corpus.txt
 ```
 
