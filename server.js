@@ -149,9 +149,23 @@ function readHashArray(file) {
   return new Uint32Array(copy);
 }
 
+function readHashParts(prefix) {
+  const parts = readdirSync(DATA_DIR)
+    .filter(file => new RegExp(`^${prefix}\\.part-\\d+\\.bin$`).test(file))
+    .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
+    .map(file => readFileSync(path.join(DATA_DIR, file)));
+  if (!parts.length) return null;
+  const buffer = Buffer.concat(parts);
+  const copy = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+  return new Uint32Array(copy);
+}
+
 function loadCorpus() {
   const h1Path = path.join(DATA_DIR, 'corpus-h1.bin');
   const h2Path = path.join(DATA_DIR, 'corpus-h2.bin');
+  const h1Parts = readHashParts('corpus-h1');
+  const h2Parts = readHashParts('corpus-h2');
+  if (h1Parts && h2Parts) return new PoetryCorpus(h1Parts, h2Parts);
   if (existsSync(h1Path) && existsSync(h2Path)) {
     return new PoetryCorpus(readHashArray(h1Path), readHashArray(h2Path));
   }
