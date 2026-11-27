@@ -1,6 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import os from 'node:os';
@@ -179,22 +179,32 @@ function loadPairCorpus() {
 }
 
 function loadCoupletSearch() {
+  const parts = readdirSync(DATA_DIR)
+    .filter(file => /^couplet-search\.part-\d+\.tsv\.gz$/.test(file))
+    .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
+    .map(file => path.join(DATA_DIR, file));
+  if (parts.length) return { files: parts };
   const gzPath = path.join(DATA_DIR, 'couplet-search.tsv.gz');
   const tsvPath = path.join(DATA_DIR, 'couplet-search.tsv');
-  let text;
-  if (existsSync(gzPath)) text = zlib.gunzipSync(readFileSync(gzPath)).toString('utf8');
-  else if (existsSync(tsvPath)) text = readFileSync(tsvPath, 'utf8');
-  else return [];
-  const pairs = [];
-  for (const line of text.split(/\r?\n/)) {
-    if (!line) continue;
-    const [upper, lower] = line.split('\t');
-    if (!upper || !lower) continue;
-    if ((upper.length === 5 || upper.length === 7) && upper.length === lower.length) {
-      pairs.push(upper + lower);
+  if (existsSync(gzPath)) return { files: [gzPath] };
+  if (existsSync(tsvPath)) return { files: [tsvPath] };
+  return { files: [] };
+}
+
+function* readCoupletSearch(search) {
+  for (const file of search.files) {
+    const text = file.endsWith('.gz')
+      ? zlib.gunzipSync(readFileSync(file)).toString('utf8')
+      : readFileSync(file, 'utf8');
+    for (const line of text.split(/\r?\n/)) {
+      if (!line) continue;
+      const [upper, lower] = line.split('\t');
+      if (!upper || !lower) continue;
+      if ((upper.length === 5 || upper.length === 7) && upper.length === lower.length) {
+        yield upper + lower;
+      }
     }
   }
-  return pairs;
 }
 
 async function loadData() {
@@ -284,14 +294,17 @@ async function loadData() {
     meta[coupletKey(item.upper, item.lower)] = { author: item.author, title: item.title };
   }
 
+  const pairCorpus = loadPairCorpus();
+  const coupletSearch = loadCoupletSearch();
+  coupletSearch.count = pairCorpus.size;
   return {
     corpus,
     palettes,
     famous,
     couplets,
     meta,
-    pairCorpus: loadPairCorpus(),
-    coupletSearch: loadCoupletSearch(),
+    pairCorpus,
+    coupletSearch,
   };
 }
 
@@ -788,7 +801,7 @@ export async function createGameServer(options = {}) {
       return sendJson(res, 200, {
         corpusSize: corpus.size,
         pairCount: pairCorpus.size,
-        searchCount: coupletSearch.length,
+        searchCount: coupletSearch.count,
         famousCount: famous.length,
         coupletCount: couplets.length,
         paletteCount: palettes.length,
@@ -824,7 +837,7 @@ export async function createGameServer(options = {}) {
       const limit = Number.isFinite(limitValue) ? Math.min(200, Math.max(1, limitValue)) : 50;
       const offset = Number.isFinite(offsetValue) ? Math.max(0, offsetValue) : 0;
       let total = 0;
-      for (const full of coupletSearch) {
+      for (const full of readCoupletSearch(coupletSearch)) {
         if (full.length !== n * 2) continue;
         let ok = true;
         for (const clue of clues) {
