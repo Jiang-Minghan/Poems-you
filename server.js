@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -15,7 +16,7 @@ const NAME_MAX = 12;
 const BODY_LIMIT = 16 * 1024;
 const ROOM_IDLE_MS = 2 * 60 * 60 * 1000;
 const ROOM_MAX_AGE_MS = 12 * 60 * 60 * 1000;
-const OFFLINE_GRACE_MS = 7000;
+const OFFLINE_GRACE_MS = 30000;
 const SSE_HEARTBEAT_MS = 15000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOT_ID = 'bot-poet';
@@ -99,15 +100,79 @@ function emptyRound(number = 0, length = 7) {
   };
 }
 
-async function loadData() {
-  const corpus = new Set(
-    (await fs.readFile(path.join(DATA_DIR, 'corpus.txt'), 'utf8'))
-      .split('\n')
+function hashPoetryLine(line, seed) {
+  let h = seed >>> 0;
+  for (let i = 0; i < line.length; i += 1) {
+    h ^= line.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function sortedHas(array, value) {
+  let lo = 0;
+  let hi = array.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const current = array[mid];
+    if (current === value) return true;
+    if (current < value) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return false;
+}
+
+class PoetryCorpus {
+  constructor(h1, h2) {
+    this.h1 = h1;
+    this.h2 = h2;
+    this.extra = new Set();
+    this.size = h1.length;
+  }
+
+  has(line) {
+    if (!line) return false;
+    if (this.extra.has(line)) return true;
+    return sortedHas(this.h1, hashPoetryLine(line, 2166136261))
+      && sortedHas(this.h2, hashPoetryLine(line, 374761393));
+  }
+
+  add(line) {
+    if (!line || this.has(line)) return;
+    this.extra.add(line);
+    this.size += 1;
+  }
+}
+
+function loadCorpus() {
+  const h1Path = path.join(DATA_DIR, 'corpus-h1.bin');
+  const h2Path = path.join(DATA_DIR, 'corpus-h2.bin');
+  if (existsSync(h1Path) && existsSync(h2Path)) {
+    const read = file => {
+      const buffer = readFileSync(file);
+      const copy = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      return new Uint32Array(copy);
+    };
+    return new PoetryCorpus(read(h1Path), read(h2Path));
+  }
+
+  const lines = new Set(
+    readFileSync(path.join(DATA_DIR, 'corpus.txt'), 'utf8')
+      .split(/\r?\n/)
       .map(s => s.trim())
       .filter(Boolean)
   );
+  return {
+    size: lines.size,
+    has: line => lines.has(line),
+    add: line => { if (line) lines.add(line); },
+  };
+}
+
+async function loadData() {
+  const corpus = loadCorpus();
   if (corpus.size < 100) {
-    throw new Error('data/corpus.txt 太小了，先运行 node tools/build-corpus.mjs');
+    throw new Error('data/corpus.txt 太小了，先运行 node tools/build-poetry-corpus.mjs');
   }
 
   const rawPalettes = JSON.parse(await fs.readFile(path.join(PUBLIC_DIR, 'palettes.json'), 'utf8'));
@@ -266,6 +331,12 @@ export async function createGameServer(options = {}) {
   const cleanupTimer = setInterval(cleanupRooms, 5 * 60 * 1000);
   cleanupTimer.unref();
 
+  function assertKnownCouplet(upper, lower) {
+    if (!corpus.has(upper) || !corpus.has(lower)) {
+      throw new HttpError(400, 'not_poetry', '这两句不在诗库里；只收诗词原句，换一联吧。');
+    }
+  }
+
   function cleanupRooms() {
     const t = now();
     for (const room of rooms.values()) {
@@ -353,6 +424,7 @@ export async function createGameServer(options = {}) {
       token,
       name,
       joinedAt: now(),
+      lastSeen: now(),
       isBot: false,
       online: false,
       conns: 0,
@@ -360,6 +432,35 @@ export async function createGameServer(options = {}) {
     };
     room.players.set(player.id, player);
     return player;
+  }
+
+  function scheduleOffline(room, player) {
+    if (player.offlineTimer) clearTimeout(player.offlineTimer);
+    player.offlineTimer = setTimeout(() => {
+      player.offlineTimer = null;
+      if (!room.players.has(player.id) || player.conns > 0) return;
+      player.online = false;
+      ensureHostOnline(room);
+      if (rooms.has(room.code)) {
+        room.updatedAt = now();
+        broadcast(room);
+      }
+    }, OFFLINE_GRACE_MS);
+    player.offlineTimer.unref?.();
+  }
+
+  function touchPlayer(room, player) {
+    if (!player || player.isBot) return;
+    const wasOnline = player.online;
+    player.lastSeen = now();
+    player.online = true;
+    if (player.offlineTimer) {
+      clearTimeout(player.offlineTimer);
+      player.offlineTimer = null;
+    }
+    if (player.conns === 0) scheduleOffline(room, player);
+    room.updatedAt = now();
+    if (!wasOnline) broadcast(room);
   }
 
   function ensureBot(room) {
@@ -470,6 +571,7 @@ export async function createGameServer(options = {}) {
     if (checked.lower.count !== len || (len !== 5 && len !== 7)) {
       throw new HttpError(400, 'bad_length', '谜底要上下句字数相同，且各为五字或七字。');
     }
+    assertKnownCouplet(checked.upper.text, checked.lower.text);
     const answerText = { upper: checked.upper.text, lower: checked.lower.text };
     const setter = room.players.get(room.hostId);
     room.round = {
@@ -602,6 +704,7 @@ export async function createGameServer(options = {}) {
     }
     player.conns += 1;
     player.online = true;
+    player.lastSeen = now();
     room.updatedAt = now();
     ensureHostOnline(room);
 
@@ -623,19 +726,7 @@ export async function createGameServer(options = {}) {
       clearInterval(heartbeat);
       room.streams.delete(stream);
       player.conns = Math.max(0, player.conns - 1);
-      if (player.conns === 0) {
-        if (player.offlineTimer) clearTimeout(player.offlineTimer);
-        player.offlineTimer = setTimeout(() => {
-          player.offlineTimer = null;
-          if (!room.players.has(player.id)) return;
-          player.online = false;
-          ensureHostOnline(room);
-          if (rooms.has(room.code)) {
-            room.updatedAt = now();
-            broadcast(room);
-          }
-        }, OFFLINE_GRACE_MS);
-      }
+      if (player.conns === 0) scheduleOffline(room, player);
     };
     req.on('close', cleanup);
     res.on('close', cleanup);
@@ -719,6 +810,7 @@ export async function createGameServer(options = {}) {
 
       if (action === 'state' && req.method === 'GET') {
         const player = requirePlayer(room, url.searchParams.get('token'));
+        touchPlayer(room, player);
         return sendJson(res, 200, { state: publicState(room, player), you: { id: player.id, name: player.name } });
       }
 
@@ -766,6 +858,7 @@ export async function createGameServer(options = {}) {
       }
 
       const player = requirePlayer(room, body.token);
+      touchPlayer(room, player);
 
       if (action === 'chat' && req.method === 'POST') {
         if (room.practice) throw new HttpError(403, 'no_chat', '单人练习没有席间闲话。');
@@ -841,6 +934,7 @@ export async function createGameServer(options = {}) {
           lower = cleaned.lower.text;
           removed = cleaned.removed;
         }
+        assertKnownCouplet(upper, lower);
         const key = coupletKey(upper, lower);
         if (room.round.guesses.some(g => g.playerId === player.id
           && coupletKey(g.upper, g.lower) === key)) {

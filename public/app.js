@@ -516,7 +516,7 @@ function startPolling() {
   clearInterval(app.pollTimer);
   app.pollTimer = setInterval(() => {
     if (document.visibilityState === 'visible') refreshState();
-  }, 45000);
+  }, 20000);
 }
 
 function goHome() {
