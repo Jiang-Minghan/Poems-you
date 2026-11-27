@@ -1,6 +1,6 @@
 {
-  "lines": 2695126,
-  "pairs": 1207516,
+  "lines": 2701143,
+  "pairs": 1209148,
   "sources": [
     {
       "label": "全唐诗",
@@ -51,6 +51,11 @@
       "label": "水墨唐诗",
       "files": 1,
       "added": 122
+    },
+    {
+      "label": "汉魏六朝（poetry-source API）",
+      "files": 1,
+      "added": 0
     }
   ],
   "excluded": [

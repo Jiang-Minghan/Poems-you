@@ -30,6 +30,8 @@
     .finder-result .poem { display: flex; flex-direction: column; gap: 2px; font-family: var(--font-serif); font-size: 15px; line-height: 1.6; letter-spacing: 0.1em; }
     .finder-result .copy { margin-left: auto; flex: none; font-size: 9px; color: var(--c-inkSoft); }
     .finder-empty { padding: 16px 2px; font-size: 11px; color: var(--c-inkSoft); }
+    .finder-more { display: flex; justify-content: center; margin-top: 14px; }
+    .finder-more .btn { min-height: 38px; height: 38px; font-size: 11px; }
     @media (max-width: 540px) {
       .finder-form { flex-direction: column; }
       .finder-result .copy { display: none; }
@@ -54,6 +56,9 @@
       <p class="finder-example">例：<code>7，寒，0，绿，14</code> 会找七言中带「寒」、且下句末字为「绿」的联。</p>
       <div class="finder-status" id="finder-status"></div>
       <ol class="finder-results" id="finder-results"></ol>
+      <div class="finder-more">
+        <button class="btn quiet" type="button" id="finder-more" hidden>加载更多</button>
+      </div>
     </section>
   </main>
   <script src="/finder.js"></script>

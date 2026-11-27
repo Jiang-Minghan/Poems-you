@@ -819,6 +819,10 @@ export async function createGameServer(options = {}) {
         clues.push({ char, pos });
       }
       const matches = [];
+      const limitValue = Math.trunc(Number(url.searchParams.get('limit') || 50));
+      const offsetValue = Math.trunc(Number(url.searchParams.get('offset') || 0));
+      const limit = Number.isFinite(limitValue) ? Math.min(200, Math.max(1, limitValue)) : 50;
+      const offset = Number.isFinite(offsetValue) ? Math.max(0, offsetValue) : 0;
       let total = 0;
       for (const full of coupletSearch) {
         if (full.length !== n * 2) continue;
@@ -831,11 +835,20 @@ export async function createGameServer(options = {}) {
         }
         if (!ok) continue;
         total += 1;
-        if (matches.length < 50) {
+        if (total > offset && matches.length < limit) {
           matches.push({ upper: full.slice(0, n), lower: full.slice(n) });
         }
       }
-      return sendJson(res, 200, { n, total, matches, shown: matches.length, clues });
+      return sendJson(res, 200, {
+        n,
+        total,
+        matches,
+        shown: matches.length,
+        offset,
+        limit,
+        hasMore: offset + matches.length < total,
+        clues,
+      });
     }
 
     if (parts[1] === 'inspiration' && req.method === 'GET') {
