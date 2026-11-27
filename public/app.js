@@ -1760,6 +1760,7 @@ function openHelp() {
       <span class="legend-pair"><span class="mini-tile correct">✓</span> 字位皆对</span>
     </div>
     <p style="margin-top:18px"><b>色卡</b> — 当前是「${esc(app.palettes[app.paletteIndex]?.name || '')}」。</p>
+    <p style="margin-top:12px"><b>寻句</b> — <a class="text-link" href="/finder.html" target="_blank" rel="noopener">打开寻句工具</a>：按「句式，字，位置」检索诗库。</p>
     ${paletteGridMarkup()}
     ${app.roomCode ? `<p style="margin-top:16px">这一席的邀请码：<b>${esc(app.roomCode)}</b>。</p>` : ''}
   `;

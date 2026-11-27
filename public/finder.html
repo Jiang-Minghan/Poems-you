@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eadcd6">
+  <title>寻句工具 · 诗光与你</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .finder-page { min-height: 100dvh; display: grid; place-items: start center; padding: 28px 18px 48px; }
+    .finder-wrap { width: min(100%, 780px); }
+    .finder-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .finder-brand { font-family: var(--font-serif); font-size: 18px; letter-spacing: 0.12em; }
+    .finder-brand small { display: block; margin-top: 2px; font-family: var(--font-sans); font-size: 8px; letter-spacing: 0.28em; color: var(--c-inkSoft); }
+    .finder-card { padding: clamp(20px, 4vw, 34px); }
+    .finder-card h1 { margin: 8px 0 8px; font-family: var(--font-serif); font-size: clamp(24px, 4vw, 34px); font-weight: 600; letter-spacing: 0.08em; }
+    .finder-lede { margin: 0 0 20px; font-size: 12px; line-height: 1.8; color: var(--c-inkSoft); }
+    .finder-form { display: flex; gap: 8px; align-items: stretch; }
+    .finder-form input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-paper2); font-size: 16px; letter-spacing: 0.08em; }
+    .finder-form input:focus { outline: none; border-color: var(--c-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent) 10%, transparent); }
+    .finder-form .btn { height: 48px; flex: none; }
+    .finder-example { margin: 11px 0 0; font-size: 10.5px; color: var(--c-inkSoft); line-height: 1.8; }
+    .finder-status { min-height: 22px; margin: 15px 0 0; font-size: 11px; color: var(--c-inkSoft); }
+    .finder-results { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 8px; }
+    .finder-result { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 10px; background: color-mix(in srgb, var(--c-paper2) 80%, transparent); color: var(--c-ink); cursor: pointer; }
+    .finder-result:hover { border-color: var(--c-accent); }
+    .finder-result .no { flex: none; width: 24px; font-size: 9px; color: var(--c-inkSoft); }
+    .finder-result .poem { display: flex; flex-direction: column; gap: 2px; font-family: var(--font-serif); font-size: 15px; line-height: 1.6; letter-spacing: 0.1em; }
+    .finder-result .copy { margin-left: auto; flex: none; font-size: 9px; color: var(--c-inkSoft); }
+    .finder-empty { padding: 16px 2px; font-size: 11px; color: var(--c-inkSoft); }
+    @media (max-width: 540px) {
+      .finder-form { flex-direction: column; }
+      .finder-result .copy { display: none; }
+    }
+  </style>
+</head>
+<body class="finder-page">
+  <main class="finder-wrap">
+    <div class="finder-head">
+      <div class="finder-brand">诗光与你<small>POEMS &amp; YOU</small></div>
+      <a class="text-link" href="/">回游戏</a>
+    </div>
+    <section class="paper-card finder-card">
+      <div class="eyebrow">辅助工具 · 寻句</div>
+      <h1>把记得的字，放回诗里。</h1>
+      <p class="finder-lede">输入格式：<b>句式，字，位置，字，位置……</b>。七言位置 1–7 是上句、8–14 是下句；五言 1–5 / 6–10。位置写 <b>0</b> 表示不知道在哪。字的顺序随意。</p>
+      <form class="finder-form" id="finder-form">
+        <input id="finder-q" type="text" autocomplete="off" spellcheck="false"
+               placeholder="7，寒，0，绿，14" aria-label="寻句线索">
+        <button class="btn primary" type="submit">检索</button>
+      </form>
+      <p class="finder-example">例：<code>7，寒，0，绿，14</code> 会找七言中带「寒」、且下句末字为「绿」的联。</p>
+      <div class="finder-status" id="finder-status"></div>
+      <ol class="finder-results" id="finder-results"></ol>
+    </section>
+  </main>
+  <script src="/finder.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -144,16 +145,17 @@ class PoetryCorpus {
   }
 }
 
+function readHashArray(file) {
+  const buffer = readFileSync(file);
+  const copy = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+  return new Uint32Array(copy);
+}
+
 function loadCorpus() {
   const h1Path = path.join(DATA_DIR, 'corpus-h1.bin');
   const h2Path = path.join(DATA_DIR, 'corpus-h2.bin');
   if (existsSync(h1Path) && existsSync(h2Path)) {
-    const read = file => {
-      const buffer = readFileSync(file);
-      const copy = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
-      return new Uint32Array(copy);
-    };
-    return new PoetryCorpus(read(h1Path), read(h2Path));
+    return new PoetryCorpus(readHashArray(h1Path), readHashArray(h2Path));
   }
 
   const lines = new Set(
@@ -167,6 +169,34 @@ function loadCorpus() {
     has: line => lines.has(line),
     add: line => { if (line) lines.add(line); },
   };
+}
+
+function loadPairCorpus() {
+  const h1Path = path.join(DATA_DIR, 'pair-h1.bin');
+  const h2Path = path.join(DATA_DIR, 'pair-h2.bin');
+  if (!existsSync(h1Path) || !existsSync(h2Path)) {
+    return new PoetryCorpus(new Uint32Array(0), new Uint32Array(0));
+  }
+  return new PoetryCorpus(readHashArray(h1Path), readHashArray(h2Path));
+}
+
+function loadCoupletSearch() {
+  const gzPath = path.join(DATA_DIR, 'couplet-search.tsv.gz');
+  const tsvPath = path.join(DATA_DIR, 'couplet-search.tsv');
+  let text;
+  if (existsSync(gzPath)) text = zlib.gunzipSync(readFileSync(gzPath)).toString('utf8');
+  else if (existsSync(tsvPath)) text = readFileSync(tsvPath, 'utf8');
+  else return [];
+  const pairs = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line) continue;
+    const [upper, lower] = line.split('\t');
+    if (!upper || !lower) continue;
+    if ((upper.length === 5 || upper.length === 7) && upper.length === lower.length) {
+      pairs.push(upper + lower);
+    }
+  }
+  return pairs;
 }
 
 async function loadData() {
@@ -256,7 +286,15 @@ async function loadData() {
     meta[coupletKey(item.upper, item.lower)] = { author: item.author, title: item.title };
   }
 
-  return { corpus, palettes, famous, couplets, meta };
+  return {
+    corpus,
+    palettes,
+    famous,
+    couplets,
+    meta,
+    pairCorpus: loadPairCorpus(),
+    coupletSearch: loadCoupletSearch(),
+  };
 }
 
 function roundGuessers(room) {
@@ -326,7 +364,7 @@ function publicRound(room, meta, viewer) {
 }
 
 export async function createGameServer(options = {}) {
-  const { corpus, palettes, famous, couplets, meta } = await loadData();
+  const { corpus, palettes, famous, couplets, meta, pairCorpus, coupletSearch } = await loadData();
   const rooms = new Map();
   const cleanupTimer = setInterval(cleanupRooms, 5 * 60 * 1000);
   cleanupTimer.unref();
@@ -334,6 +372,9 @@ export async function createGameServer(options = {}) {
   function assertKnownCouplet(upper, lower) {
     if (!corpus.has(upper) || !corpus.has(lower)) {
       throw new HttpError(400, 'not_poetry', '这两句不在诗库里；只收诗词原句，换一联吧。');
+    }
+    if (!pairCorpus.has(`${upper}\n${lower}`)) {
+      throw new HttpError(400, 'not_couplet', '这两句不是同一首诗里的上下句，别拼句或假断句。');
     }
   }
 
@@ -751,12 +792,55 @@ export async function createGameServer(options = {}) {
       }
       return sendJson(res, 200, {
         corpusSize: corpus.size,
+        pairCount: pairCorpus.size,
+        searchCount: coupletSearch.length,
         famousCount: famous.length,
         coupletCount: couplets.length,
         paletteCount: palettes.length,
         botName: BOT_NAME,
         lanUrls,
       });
+    }
+
+    if (parts[1] === 'find' && req.method === 'GET') {
+      const n = Number(url.searchParams.get('n'));
+      if (n !== 5 && n !== 7) throw new HttpError(400, 'bad_length', 'n 只能是 5 或 7。');
+      const raw = (url.searchParams.get('q') || '').trim();
+      if (!raw) throw new HttpError(400, 'empty_query', '至少给一个字和位置，例如 寒,0,绿,14。');
+      const tokens = raw.split(/[,，\s]+/).filter(Boolean);
+      if (tokens.length % 2 !== 0) {
+        throw new HttpError(400, 'bad_clues', '字和位置要成对出现，例如 寒,0,绿,14。');
+      }
+      const clues = [];
+      for (let i = 0; i < tokens.length; i += 2) {
+        const char = tokens[i];
+        const pos = Number(tokens[i + 1]);
+        if (Array.from(char).length !== 1 || !/^\p{Script=Han}$/u.test(char)) {
+          throw new HttpError(400, 'bad_char', `「${char}」要是一个汉字。`);
+        }
+        if (!Number.isInteger(pos) || pos < 0 || pos > n * 2) {
+          throw new HttpError(400, 'bad_position', `位置要在 0 到 ${n * 2} 之间；0 表示不限位置。`);
+        }
+        clues.push({ char, pos });
+      }
+      const matches = [];
+      let total = 0;
+      for (const full of coupletSearch) {
+        if (full.length !== n * 2) continue;
+        let ok = true;
+        for (const clue of clues) {
+          if (clue.pos === 0 ? !full.includes(clue.char) : full[clue.pos - 1] !== clue.char) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+        total += 1;
+        if (matches.length < 50) {
+          matches.push({ upper: full.slice(0, n), lower: full.slice(n) });
+        }
+      }
+      return sendJson(res, 200, { n, total, matches, shown: matches.length, clues });
     }
 
     if (parts[1] === 'inspiration' && req.method === 'GET') {
