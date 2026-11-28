@@ -1,10 +1,12 @@
 {
   "dataset": "Werneror/Poetry + chinese-poetry + standard poems + variants",
-  "lines": 6669195,
-  "pairs": 3630875,
+  "lines": 6669203,
+  "pairs": 3630884,
   "standards": [
     "上李邕",
     "月下独酌四首 其一",
+    "过零丁洋",
+    "茅屋为秋风所破歌",
     "长恨歌"
   ]
 }
