@@ -308,6 +308,11 @@ async function loadData() {
     meta[coupletKey(item.upper, item.lower)] = { author: item.author, title: item.title };
   }
 
+  let charVariants = {};
+  try {
+    charVariants = JSON.parse(await fs.readFile(path.join(DATA_DIR, 'char-variants.json'), 'utf8'));
+  } catch {}
+
   const pairCorpus = loadPairCorpus();
   const coupletSearch = loadCoupletSearch();
   coupletSearch.count = pairCorpus.size;
@@ -319,6 +324,7 @@ async function loadData() {
     meta,
     pairCorpus,
     coupletSearch,
+    charVariants,
   };
 }
 
@@ -389,16 +395,24 @@ function publicRound(room, meta, viewer) {
 }
 
 export async function createGameServer(options = {}) {
-  const { corpus, palettes, famous, couplets, meta, pairCorpus, coupletSearch } = await loadData();
+  const { corpus, palettes, famous, couplets, meta, pairCorpus, coupletSearch, charVariants } = await loadData();
   const rooms = new Map();
   const cleanupTimer = setInterval(cleanupRooms, 5 * 60 * 1000);
   cleanupTimer.unref();
 
+  function canonicalChars(text) {
+    let out = '';
+    for (const ch of text) out += charVariants[ch] || ch;
+    return out;
+  }
+
   function assertKnownCouplet(upper, lower) {
-    if (!corpus.has(upper) || !corpus.has(lower)) {
+    const up = canonicalChars(upper);
+    const low = canonicalChars(lower);
+    if (!corpus.has(up) || !corpus.has(low)) {
       throw new HttpError(400, 'not_poetry', '这两句不在诗库里；只收诗词原句，换一联吧。');
     }
-    if (!pairCorpus.has(`${upper}\n${lower}`)) {
+    if (!pairCorpus.has(`${up}\n${low}`)) {
       throw new HttpError(400, 'not_couplet', '这两句不是同一首诗里的上下句，别拼句或假断句。');
     }
   }
@@ -635,7 +649,10 @@ export async function createGameServer(options = {}) {
       throw new HttpError(400, 'bad_length', '谜底要上下句字数相同，且各为五字或七字。');
     }
     assertKnownCouplet(checked.upper.text, checked.lower.text);
-    const answerText = { upper: checked.upper.text, lower: checked.lower.text };
+    const answerText = {
+      upper: canonicalChars(checked.upper.text),
+      lower: canonicalChars(checked.lower.text),
+    };
     const setter = room.players.get(room.hostId);
     room.round = {
       ...emptyRound(room.round.number + 1, len),
@@ -835,7 +852,7 @@ export async function createGameServer(options = {}) {
       }
       const clues = [];
       for (let i = 0; i < tokens.length; i += 2) {
-        const char = tokens[i];
+        const char = canonicalChars(tokens[i]);
         const pos = Number(tokens[i + 1]);
         if (Array.from(char).length !== 1 || !/^\p{Script=Han}$/u.test(char)) {
           throw new HttpError(400, 'bad_char', `「${char}」要是一个汉字。`);
@@ -1053,6 +1070,8 @@ export async function createGameServer(options = {}) {
           lower = cleaned.lower.text;
           removed = cleaned.removed;
         }
+        upper = canonicalChars(upper);
+        lower = canonicalChars(lower);
         assertKnownCouplet(upper, lower);
         const key = coupletKey(upper, lower);
         if (room.round.guesses.some(g => g.playerId === player.id
@@ -1162,6 +1181,8 @@ export async function createGameServer(options = {}) {
           upper = cleaned.upper.text;
           lower = cleaned.lower.text;
         }
+        upper = canonicalChars(upper);
+        lower = canonicalChars(lower);
         const key = coupletKey(upper, lower);
         if (room.usedAnswers.has(key)) {
           throw new HttpError(409, 'reused_answer', '这一联之前已经出过了，换一联吧。');

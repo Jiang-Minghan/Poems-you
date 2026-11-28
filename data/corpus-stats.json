@@ -1,8 +1,13 @@
 {
-  "dataset": "Werneror/Poetry + chinese-poetry + standard poems + variants",
-  "lines": 6669203,
-  "pairs": 3630884,
+  "dataset": "Werneror/Poetry + chinese-poetry + standard poems + canonical variants",
+  "lines": 6667040,
+  "pairs": 3629114,
+  "charVariants": 2932,
   "standards": [
+    "海棠",
+    "渡荆门送别",
+    "饮中八仙歌",
+    "琵琶行（节）",
     "上李邕",
     "月下独酌四首 其一",
     "过零丁洋",
