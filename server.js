@@ -458,44 +458,57 @@ export async function createGameServer(options = {}) {
 
   /**
    * Accept a couplet when both lines exist and are adjacent in one poem, even
-   * if exactly one character across the whole couplet is mistyped. The answer
-   * is snapped to the canonical lines from the index.
+   * if exactly one character across the whole couplet is mistyped. The typed
+   * text is kept as-is: the player is usually the one who is right about the
+   * wording, so we only use the index to prove the couplet exists.
    */
-  function resolveCouplet(upper, lower) {
-    const up = canonicalChars(upper);
+  function coupletExists(upper, lower) {    const up = canonicalChars(upper);
     const low = canonicalChars(lower);
-    if (corpus.has(up) && corpus.has(low) && pairCorpus.has(`${up}\n${low}`)) {
-      return { upper: up, lower: low, exact: true };
-    }
+    if (corpus.has(up) && corpus.has(low) && pairCorpus.has(`${up}\n${low}`)) return true;
 
     const upperExact = corpus.has(up);
     const lowerExact = corpus.has(low);
-    const upperOptions = upperExact ? [up] : nearLines(up);
-    const lowerOptions = lowerExact ? [low] : nearLines(low);
-    const budget = (upperExact ? 0 : 1) + (lowerExact ? 0 : 1);
-    if (budget > 1) return null;
+    if (upperExact && lowerExact) return false;
+    if (!upperExact && !lowerExact) return false;
 
-    if (!upperExact && lowerExact) {
-      for (const candidate of upperOptions) {
-        if (pairCorpus.has(`${candidate}\n${low}`)) return { upper: candidate, lower: low, exact: false };
+    if (!upperExact) {
+      for (const candidate of nearLines(up)) {
+        if (pairCorpus.has(`${candidate}\n${low}`)) return true;
       }
-    } else if (upperExact && !lowerExact) {
-      for (const candidate of lowerOptions) {
-        if (pairCorpus.has(`${up}\n${candidate}`)) return { upper: up, lower: candidate, exact: false };
-      }
+      return false;
     }
-    return null;
+    for (const candidate of nearLines(low)) {
+      if (pairCorpus.has(`${up}\n${candidate}`)) return true;
+    }
+    return false;
+  }
+
+  function coupletDiff(answer, guess) {
+    if (answer.upper.length !== guess.upper.length || answer.lower.length !== guess.lower.length) {
+      return Infinity;
+    }
+    let diff = 0;
+    for (let i = 0; i < answer.upper.length; i += 1) {
+      if (answer.upper[i] !== guess.upper[i]) diff += 1;
+    }
+    for (let i = 0; i < answer.lower.length; i += 1) {
+      if (answer.lower[i] !== guess.lower[i]) diff += 1;
+    }
+    return diff;
   }
 
   function assertKnownCouplet(upper, lower) {
     const up = canonicalChars(upper);
     const low = canonicalChars(lower);
-    const resolved = resolveCouplet(up, low);
-    if (resolved) return resolved;
     if (!corpus.has(up) || !corpus.has(low)) {
-      throw new HttpError(400, 'not_poetry', '这两句不在诗库里；只收诗词原句，换一联吧。');
+      if (!coupletExists(up, low)) {
+        throw new HttpError(400, 'not_poetry', '这两句不在诗库里；只收诗词原句，换一联吧。');
+      }
+      return;
     }
-    throw new HttpError(400, 'not_couplet', '这两句不是同一首诗里相邻的两句，别跨诗拼接。');
+    if (!coupletExists(up, low)) {
+      throw new HttpError(400, 'not_couplet', '这两句不是同一首诗里相邻的两句，别跨诗拼接。');
+    }
   }
 
   function cleanupRooms() {
@@ -729,8 +742,11 @@ export async function createGameServer(options = {}) {
     if (checked.lower.count !== len || (len !== 5 && len !== 7)) {
       throw new HttpError(400, 'bad_length', '谜底要上下句字数相同，且各为五字或七字。');
     }
-    const known = assertKnownCouplet(checked.upper.text, checked.lower.text);
-    const answerText = { upper: known.upper, lower: known.lower };
+    assertKnownCouplet(checked.upper.text, checked.lower.text);
+    const answerText = {
+      upper: canonicalChars(checked.upper.text),
+      lower: canonicalChars(checked.lower.text),
+    };
     const setter = room.players.get(room.hostId);
     room.round = {
       ...emptyRound(room.round.number + 1, len),
@@ -1150,9 +1166,7 @@ export async function createGameServer(options = {}) {
         }
         upper = canonicalChars(upper);
         lower = canonicalChars(lower);
-        const known = assertKnownCouplet(upper, lower);
-        upper = known.upper;
-        lower = known.lower;
+        assertKnownCouplet(upper, lower);
         const key = coupletKey(upper, lower);
         if (room.round.guesses.some(g => g.playerId === player.id
           && coupletKey(g.upper, g.lower) === key)) {
@@ -1172,7 +1186,9 @@ export async function createGameServer(options = {}) {
           at: now(),
         };
         room.round.guesses.push(guess);
-        const won = marked.correct;
+        // One typo still counts as solved: the player's wording is treated as
+        // the authority, so a single stray character should not block the win.
+        const won = marked.correct || coupletDiff(room.round.answer, { upper, lower }) <= 1;
         if (won) {
           room.round.outcomes.set(player.id, 'solved');
           room.round.solvers.push(player.id);
