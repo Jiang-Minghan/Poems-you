@@ -205,6 +205,21 @@ function loadCoupletSearch() {
   return { files: [] };
 }
 
+function loadLineText() {
+  const parts = readdirSync(DATA_DIR)
+    .filter(file => /^lines\.part-\d+\.bin$/.test(file))
+    .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
+  if (parts.length) {
+    const buffer = Buffer.concat(parts.map(file => readFileSync(path.join(DATA_DIR, file))));
+    if (buffer.byteLength % 2 !== 0) return null;
+    return new Uint16Array(buffer.buffer, buffer.byteOffset, buffer.byteLength >> 1);
+  }
+  const file = path.join(DATA_DIR, 'lines.bin');
+  if (!existsSync(file)) return null;
+  const buffer = readFileSync(file);
+  return new Uint16Array(buffer.buffer, buffer.byteOffset, buffer.byteLength >> 1);
+}
+
 function* readCoupletSearch(search) {
   for (const file of search.files) {
     const text = file.endsWith('.gz')
@@ -325,6 +340,7 @@ async function loadData() {
     pairCorpus,
     coupletSearch,
     charVariants,
+    lineText: loadLineText(),
   };
 }
 
@@ -395,7 +411,7 @@ function publicRound(room, meta, viewer) {
 }
 
 export async function createGameServer(options = {}) {
-  const { corpus, palettes, famous, couplets, meta, pairCorpus, coupletSearch, charVariants } = await loadData();
+  const { corpus, palettes, famous, couplets, meta, pairCorpus, coupletSearch, charVariants, lineText } = await loadData();
   const rooms = new Map();
   const cleanupTimer = setInterval(cleanupRooms, 5 * 60 * 1000);
   cleanupTimer.unref();
@@ -406,15 +422,80 @@ export async function createGameServer(options = {}) {
     return out;
   }
 
+  /**
+   * Lines within one character of `text`, read from the compact UTF-16 line
+   * table. Used only after exact lookups fail, so a single typo does not sink
+   * an otherwise correct couplet. Returns at most `limit` lines.
+   */
+  function nearLines(text, limit = 24) {
+    if (!lineText || text.length < 5) return [];
+    const target = new Uint16Array(text.length);
+    for (let i = 0; i < text.length; i += 1) target[i] = text.charCodeAt(i);
+    const size = target.length;
+    const found = [];
+    let start = 0;
+    for (let i = 0; i <= lineText.length; i += 1) {
+      if (i < lineText.length && lineText[i] !== 10) continue;
+      const len = i - start;
+      if (len === size) {
+        let diff = 0;
+        let j = 0;
+        for (; j < size; j += 1) {
+          if (lineText[start + j] !== target[j]) {
+            diff += 1;
+            if (diff > 1) break;
+          }
+        }
+        if (j === size && diff <= 1) {
+          found.push(String.fromCharCode.apply(null, lineText.subarray(start, i)));
+          if (found.length >= limit) return found;
+        }
+      }
+      start = i + 1;
+    }
+    return found;
+  }
+
+  /**
+   * Accept a couplet when both lines exist and are adjacent in one poem, even
+   * if exactly one character across the whole couplet is mistyped. The answer
+   * is snapped to the canonical lines from the index.
+   */
+  function resolveCouplet(upper, lower) {
+    const up = canonicalChars(upper);
+    const low = canonicalChars(lower);
+    if (corpus.has(up) && corpus.has(low) && pairCorpus.has(`${up}\n${low}`)) {
+      return { upper: up, lower: low, exact: true };
+    }
+
+    const upperExact = corpus.has(up);
+    const lowerExact = corpus.has(low);
+    const upperOptions = upperExact ? [up] : nearLines(up);
+    const lowerOptions = lowerExact ? [low] : nearLines(low);
+    const budget = (upperExact ? 0 : 1) + (lowerExact ? 0 : 1);
+    if (budget > 1) return null;
+
+    if (!upperExact && lowerExact) {
+      for (const candidate of upperOptions) {
+        if (pairCorpus.has(`${candidate}\n${low}`)) return { upper: candidate, lower: low, exact: false };
+      }
+    } else if (upperExact && !lowerExact) {
+      for (const candidate of lowerOptions) {
+        if (pairCorpus.has(`${up}\n${candidate}`)) return { upper: up, lower: candidate, exact: false };
+      }
+    }
+    return null;
+  }
+
   function assertKnownCouplet(upper, lower) {
     const up = canonicalChars(upper);
     const low = canonicalChars(lower);
+    const resolved = resolveCouplet(up, low);
+    if (resolved) return resolved;
     if (!corpus.has(up) || !corpus.has(low)) {
       throw new HttpError(400, 'not_poetry', '这两句不在诗库里；只收诗词原句，换一联吧。');
     }
-    if (!pairCorpus.has(`${up}\n${low}`)) {
-      throw new HttpError(400, 'not_couplet', '这两句不是同一首诗里相邻的两句，别跨诗拼接。');
-    }
+    throw new HttpError(400, 'not_couplet', '这两句不是同一首诗里相邻的两句，别跨诗拼接。');
   }
 
   function cleanupRooms() {
@@ -648,11 +729,8 @@ export async function createGameServer(options = {}) {
     if (checked.lower.count !== len || (len !== 5 && len !== 7)) {
       throw new HttpError(400, 'bad_length', '谜底要上下句字数相同，且各为五字或七字。');
     }
-    assertKnownCouplet(checked.upper.text, checked.lower.text);
-    const answerText = {
-      upper: canonicalChars(checked.upper.text),
-      lower: canonicalChars(checked.lower.text),
-    };
+    const known = assertKnownCouplet(checked.upper.text, checked.lower.text);
+    const answerText = { upper: known.upper, lower: known.lower };
     const setter = room.players.get(room.hostId);
     room.round = {
       ...emptyRound(room.round.number + 1, len),
@@ -1072,7 +1150,9 @@ export async function createGameServer(options = {}) {
         }
         upper = canonicalChars(upper);
         lower = canonicalChars(lower);
-        assertKnownCouplet(upper, lower);
+        const known = assertKnownCouplet(upper, lower);
+        upper = known.upper;
+        lower = known.lower;
         const key = coupletKey(upper, lower);
         if (room.round.guesses.some(g => g.playerId === player.id
           && coupletKey(g.upper, g.lower) === key)) {
