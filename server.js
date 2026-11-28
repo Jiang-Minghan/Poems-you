@@ -462,23 +462,21 @@ export async function createGameServer(options = {}) {
    * text is kept as-is: the player is usually the one who is right about the
    * wording, so we only use the index to prove the couplet exists.
    */
-  function coupletExists(upper, lower) {    const up = canonicalChars(upper);
+  function coupletExists(upper, lower) {
+    const up = canonicalChars(upper);
     const low = canonicalChars(lower);
     if (corpus.has(up) && corpus.has(low) && pairCorpus.has(`${up}\n${low}`)) return true;
 
-    const upperExact = corpus.has(up);
-    const lowerExact = corpus.has(low);
-    if (upperExact && lowerExact) return false;
-    if (!upperExact && !lowerExact) return false;
-
-    if (!upperExact) {
-      for (const candidate of nearLines(up)) {
-        if (pairCorpus.has(`${candidate}\n${low}`)) return true;
+    // One mistyped character anywhere in the couplet is tolerated. This also
+    // covers poems the dataset only stores with a different character, such as
+    // 人面不知何处「在」 versus the common 人面不知何处「去」.
+    const upperVariants = [up, ...nearLines(up).filter(value => value !== up)];
+    const lowerVariants = [low, ...nearLines(low).filter(value => value !== low)];
+    for (const candidateUpper of upperVariants) {
+      for (const candidateLower of lowerVariants) {
+        if ((candidateUpper === up ? 0 : 1) + (candidateLower === low ? 0 : 1) > 1) continue;
+        if (pairCorpus.has(`${candidateUpper}\n${candidateLower}`)) return true;
       }
-      return false;
-    }
-    for (const candidate of nearLines(low)) {
-      if (pairCorpus.has(`${up}\n${candidate}`)) return true;
     }
     return false;
   }
