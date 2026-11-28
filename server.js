@@ -413,7 +413,7 @@ export async function createGameServer(options = {}) {
       throw new HttpError(400, 'not_poetry', '这两句不在诗库里；只收诗词原句，换一联吧。');
     }
     if (!pairCorpus.has(`${up}\n${low}`)) {
-      throw new HttpError(400, 'not_couplet', '这两句不是同一首诗里的上下句，别拼句或假断句。');
+      throw new HttpError(400, 'not_couplet', '这两句不是同一首诗里相邻的两句，别跨诗拼接。');
     }
   }
 

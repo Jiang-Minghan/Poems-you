@@ -1,7 +1,7 @@
 {
   "dataset": "Werneror/Poetry + chinese-poetry + standard poems + canonical variants",
-  "lines": 6667040,
-  "pairs": 3629114,
+  "lines": 6452193,
+  "pairs": 5631730,
   "charVariants": 2932,
   "standards": [
     "海棠",
