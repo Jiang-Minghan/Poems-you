@@ -12,7 +12,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
 const DATA_DIR = path.join(HERE, 'data');
 
-const MAX_PLAYERS = 12;
 const NAME_MAX = 12;
 const BODY_LIMIT = 16 * 1024;
 const OFFLINE_GRACE_MS = 30000;
@@ -559,7 +558,7 @@ export async function createGameServer(options = {}) {
       round: publicRound(room, meta, viewer),
       events: room.events.slice(-8),
       chat: (room.chat || []).slice(-40),
-      history: (room.history || []).slice(-30),
+      history: room.history || [],
       paletteIndex: room.paletteIndex,
       serverNow: now(),
     };
@@ -1073,10 +1072,6 @@ export async function createGameServer(options = {}) {
 
         if (nameTaken(room, name)) {
           throw new HttpError(409, 'name_taken', '这个雅号已经有人用了，换一个吧。');
-        }
-        const humans = [...room.players.values()].filter(p => !p.isBot);
-        if (humans.length >= MAX_PLAYERS) {
-          throw new HttpError(409, 'room_full', '这席已经坐满了。');
         }
         const fresh = addHuman(room, name, token);
         addEvent(room, 'join', `${name} 入席`);

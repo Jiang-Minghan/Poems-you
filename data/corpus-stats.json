@@ -1,9 +1,11 @@
 {
   "dataset": "Werneror/Poetry + chinese-poetry + standard poems + canonical variants",
-  "lines": 6452196,
-  "pairs": 5631735,
+  "lines": 6452200,
+  "pairs": 5631740,
   "charVariants": 2932,
   "standards": [
+    "夏日绝句",
+    "仓央嘉措情歌",
     "题都城南庄",
     "塞上听吹笛",
     "海棠",

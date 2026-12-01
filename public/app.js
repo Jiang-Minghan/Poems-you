@@ -1827,8 +1827,8 @@ function archiveColor(name, fallback) {
   return value || fallback;
 }
 
-function drawArchiveCanvas() {
-  const rounds = archiveRounds();
+function drawArchiveCanvas(pageRounds, pageIndex = 1, pageCount = 1) {
+  const rounds = pageRounds;
   const W = 1080;
   const PAD = 64;
   const ITEM_H = 280;
@@ -1853,7 +1853,7 @@ function drawArchiveCanvas() {
   ctx.fillText('诗光与你 · 回溯', PAD, 68);
   ctx.fillStyle = inkSoft;
   ctx.font = '22px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText(`房间 ${app.roomCode || ''} · 已结束 ${rounds.length} 局`, PAD, 140);
+  ctx.fillText(`房间 ${app.roomCode || ''} · 已结束 ${archiveRounds().length} 局${pageCount > 1 ? ` · 第 ${pageIndex}/${pageCount} 页` : ''}`, PAD, 140);
 
   let y = 200;
   if (!rounds.length) {
@@ -1900,15 +1900,35 @@ function drawArchiveCanvas() {
 }
 
 function saveArchiveImage(share) {
-  const canvas = drawArchiveCanvas();
-  const filename = `诗光与你-回溯-${app.roomCode || 'room'}.png`;
-  canvas.toBlob(async blob => {
-    if (!blob) {
-      toast('图片生成失败，再试一次。', 'error');
-      return;
-    }
-    if (share && navigator.share && typeof File !== 'undefined') {
-      const file = new File([blob], filename, { type: 'image/png' });
+  const all = archiveRounds();
+  const PAGE_ROUNDS = 30;
+  const pages = [];
+  for (let i = 0; i < Math.max(1, all.length); i += PAGE_ROUNDS) {
+    pages.push(all.slice(i, i + PAGE_ROUNDS));
+  }
+  const pageLabel = (index, total) => (total > 1 ? `-第${index}页` : '');
+  const filenameFor = (index, total) => `诗光与你-回溯-${app.roomCode || 'room'}${pageLabel(index, total)}.png`;
+
+  const blobs = [];
+  let pending = pages.length;
+  pages.forEach((rounds, index) => {
+    const canvas = drawArchiveCanvas(rounds, index + 1, pages.length);
+    canvas.toBlob(blob => {
+      if (blob) blobs[index] = blob;
+      pending -= 1;
+      if (pending > 0) return;
+      if (!blobs.some(Boolean)) {
+        toast('图片生成失败，再试一次。', 'error');
+        return;
+      }
+      finish(blobs, pages.length);
+    }, 'image/png');
+  });
+
+  async function finish(list, total) {
+    const usable = list.filter(Boolean);
+    if (share && total === 1 && navigator.share && typeof File !== 'undefined') {
+      const file = new File([usable[0]], filenameFor(1, 1), { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({
@@ -1920,16 +1940,20 @@ function saveArchiveImage(share) {
         } catch {}
       }
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(share ? '已保存图片，可手动分享。' : '回溯图片已保存。');
-  }, 'image/png');
+    usable.forEach((blob, index) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filenameFor(index + 1, total);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    });
+    toast(total === 1
+      ? (share ? '已保存图片，可手动分享。' : '回溯图片已保存。')
+      : `已保存 ${total} 张图片。`);
+  }
 }
 
 /* ------------------------------------------------------------------ *
