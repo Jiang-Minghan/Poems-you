@@ -192,16 +192,26 @@ function loadPairCorpus() {
 }
 
 function loadCoupletSearch() {
+  const search = { files: [], fixed: {} };
+  for (const length of [5, 7]) {
+    const parts = readdirSync(DATA_DIR)
+      .filter(file => new RegExp(`^finder-${length}\\.part-\\d+\\.bin$`).test(file))
+      .sort((a, b) => Number(a.match(/part-(\d+)/)[1]) - Number(b.match(/part-(\d+)/)[1]))
+      .map(file => path.join(DATA_DIR, file));
+    if (parts.length) search.fixed[length] = parts;
+  }
+  if (search.fixed[5] || search.fixed[7]) return search;
+
   const parts = readdirSync(DATA_DIR)
     .filter(file => /^couplet-search\.part-\d+\.tsv\.gz$/.test(file))
     .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
     .map(file => path.join(DATA_DIR, file));
-  if (parts.length) return { files: parts };
+  if (parts.length) return { files: parts, fixed: {} };
   const gzPath = path.join(DATA_DIR, 'couplet-search.tsv.gz');
   const tsvPath = path.join(DATA_DIR, 'couplet-search.tsv');
-  if (existsSync(gzPath)) return { files: [gzPath] };
-  if (existsSync(tsvPath)) return { files: [tsvPath] };
-  return { files: [] };
+  if (existsSync(gzPath)) return { files: [gzPath], fixed: {} };
+  if (existsSync(tsvPath)) return { files: [tsvPath], fixed: {} };
+  return search;
 }
 
 function loadLineText() {
@@ -217,6 +227,42 @@ function loadLineText() {
   if (!existsSync(file)) return null;
   const buffer = readFileSync(file);
   return new Uint16Array(buffer.buffer, buffer.byteOffset, buffer.byteLength >> 1);
+}
+
+/** Scan the fixed-width tables: no gzip, no per-pair string allocation. */
+function scanFinder(search, length, clues, offset, limit) {
+  const matches = [];
+  let total = 0;
+  const width = length * 2;
+  const clueCodes = clues.map(clue => ({ code: clue.char.charCodeAt(0), pos: clue.pos }));
+
+  for (const file of search.fixed[length] || []) {
+    const buffer = readFileSync(file);
+    const units = new Uint16Array(buffer.buffer, buffer.byteOffset, buffer.byteLength >> 1);
+    for (let base = 0; base + width <= units.length; base += width) {
+      let ok = true;
+      for (const clue of clueCodes) {
+        if (clue.pos === 0) {
+          let found = false;
+          for (let i = 0; i < width; i += 1) {
+            if (units[base + i] === clue.code) { found = true; break; }
+          }
+          if (!found) { ok = false; break; }
+        } else if (units[base + clue.pos - 1] !== clue.code) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      total += 1;
+      if (total > offset && matches.length < limit) {
+        const flat = units.subarray(base, base + width);
+        const text = String.fromCharCode.apply(null, flat);
+        matches.push({ upper: text.slice(0, length), lower: text.slice(length) });
+      }
+    }
+  }
+  return { total, matches };
 }
 
 function* readCoupletSearch(search) {
@@ -959,6 +1005,19 @@ export async function createGameServer(options = {}) {
       const limit = Number.isFinite(limitValue) ? Math.min(200, Math.max(1, limitValue)) : 50;
       const offset = Number.isFinite(offsetValue) ? Math.max(0, offsetValue) : 0;
       let total = 0;
+      if (coupletSearch.fixed[n]) {
+        const scanned = scanFinder(coupletSearch, n, clues, offset, limit);
+        return sendJson(res, 200, {
+          n,
+          total: scanned.total,
+          matches: scanned.matches,
+          shown: scanned.matches.length,
+          offset,
+          limit,
+          hasMore: offset + scanned.matches.length < scanned.total,
+          clues,
+        });
+      }
       for (const full of readCoupletSearch(coupletSearch)) {
         if (full.length !== n * 2) continue;
         let ok = true;
