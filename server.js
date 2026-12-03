@@ -1,6 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import os from 'node:os';
@@ -192,13 +192,16 @@ function loadPairCorpus() {
 }
 
 function loadCoupletSearch() {
-  const search = { files: [], fixed: {} };
+  const search = { files: [], fixed: {}, counts: {} };
   for (const length of [5, 7]) {
     const parts = readdirSync(DATA_DIR)
       .filter(file => new RegExp(`^finder-${length}\\.part-\\d+\\.bin$`).test(file))
       .sort((a, b) => Number(a.match(/part-(\d+)/)[1]) - Number(b.match(/part-(\d+)/)[1]))
       .map(file => path.join(DATA_DIR, file));
-    if (parts.length) search.fixed[length] = parts;
+    if (!parts.length) continue;
+    search.fixed[length] = parts;
+    const bytes = parts.reduce((sum, file) => sum + statSync(file).size, 0);
+    search.counts[length] = Math.floor(bytes / (length * 2 * 2));
   }
   if (search.fixed[5] || search.fixed[7]) return search;
 
@@ -794,50 +797,73 @@ export async function createGameServer(options = {}) {
 
   function botPickAnswer(room) {
     const n = room.round.length;
+    const answer = room.round.answer;
+    const answerText = `${answer.upper}${answer.lower}`;
+    const answerChars = new Set(answerText);
+    const revealed = revealedChars(room);
+    const revealedSet = new Set(revealed);
     const used = room.usedAnswers;
     const already = new Set(room.round.guesses.map(g => coupletKey(g.upper, g.lower)));
     const fresh = pick => !used.has(coupletKey(pick.upper, pick.lower))
       && !already.has(coupletKey(pick.upper, pick.lower));
-    const revealed = revealedChars(room);
-    const revealedSet = new Set(revealed);
-    const answerChars = new Set(`${room.round.answer.upper}${room.round.answer.lower}`);
-    const search = coupletSearch;
 
-    // 诗灵知道谜底，但每次最多只揭一个还没猜出的字，而且必须带上所有已猜出的字。
-    const fits = (pick, maxNew) => {
+    let mode;
+    if (revealed.length <= 3) {
+      const roll = Math.random();
+      mode = roll < 0.5 ? 'allNoNewMisplaced' : roll < 0.8 ? 'oneNew' : 'allNoNewOneCorrect';
+    } else {
+      mode = Math.random() < 0.6 ? 'fourNoNewMisplaced' : 'threeOneCorrect';
+    }
+
+    const match = (pick, relax = 0) => {
+      if (!fresh(pick)) return false;
       const text = `${pick.upper}${pick.lower}`;
-      for (const ch of revealedSet) if (!text.includes(ch)) return false;
-      const fresh2 = new Set();
-      for (const ch of text) {
-        if (revealedSet.has(ch)) continue;
-        if (answerChars.has(ch)) fresh2.add(ch);
+      const chars = new Set(text);
+      let included = 0;
+      for (const ch of revealedSet) if (chars.has(ch)) included += 1;
+      const news = [...chars].filter(ch => answerChars.has(ch) && !revealedSet.has(ch)).length;
+      let correct = 0;
+      for (let i = 0; i < text.length && i < answerText.length; i += 1) {
+        if (text[i] === answerText[i]) correct += 1;
       }
-      return fresh2.size <= maxNew && fresh(pick);
+      const maxNew = relax >= 1 ? 1 : 0;
+      const need = relax >= 3 ? Math.min(revealed.length, 2) : revealed.length;
+      switch (mode) {
+        case 'allNoNewMisplaced':
+          return included >= need && (relax >= 2 || included === revealed.length)
+            && news <= maxNew && (relax >= 1 || correct === 0);
+        case 'oneNew':
+          return included >= need && news === 1;
+        case 'allNoNewOneCorrect':
+          return included >= need && news <= maxNew
+            && (relax >= 2 ? correct >= 0 : correct === 1);
+        case 'fourNoNewMisplaced':
+          return included >= Math.min(4, revealed.length) && (relax >= 2 || included === 4)
+            && news <= maxNew && (relax >= 1 || correct === 0);
+        case 'threeOneCorrect':
+          return included >= Math.min(3, revealed.length) && correct >= 1;
+        default:
+          return false;
+      }
     };
 
-    if (search.fixed && search.fixed[n]) {
-      for (let maxNew = 1; maxNew <= 2; maxNew += 1) {
-        for (let round = 0; round < 6; round += 1) {
-          const pool = [];
-          const clueChars = revealed.length ? revealed : [null];
-          for (const ch of clueChars.slice(0, 3)) {
-            const clueList = ch ? [{ char: ch, pos: 0 }] : [];
-            const probe = scanFinder(search, n, clueList, 0, 1);
-            if (!probe.total) continue;
-            const start = crypto.randomInt(probe.total);
-            const scanned = scanFinder(search, n, clueList, start, 60);
-            pool.push(...scanned.matches);
-            if (start > 0) pool.push(...scanFinder(search, n, clueList, 0, 30).matches);
-            if (pool.length > 160) break;
-          }
-          const hit = pool.find(pick => fits(pick, maxNew));
+    const search = coupletSearch;
+    if (search.fixed && search.fixed[n] && search.counts?.[n]) {
+      const totalRecords = search.counts[n];
+      for (let relax = 0; relax <= 3; relax += 1) {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const ch = revealed.length ? revealed[crypto.randomInt(revealed.length)] : null;
+          const clueList = ch ? [{ char: ch, pos: 0 }] : [];
+          const offset = crypto.randomInt(totalRecords);
+          const pool = scanFinder(search, n, clueList, offset, 150).matches;
+          const hit = pool.find(pick => match(pick, relax));
           if (hit) return hit;
         }
       }
     }
 
     const fallback = couplets.filter(c => c.upper.length === n && fresh(c));
-    const relaxed = fallback.find(pick => fits(pick, 3));
+    const relaxed = fallback.find(pick => match(pick, 3));
     if (relaxed) return relaxed;
     return fallback.length ? fallback[crypto.randomInt(fallback.length)] : null;
   }
