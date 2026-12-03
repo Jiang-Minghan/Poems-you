@@ -785,6 +785,8 @@ export async function createGameServer(options = {}) {
   function revealedChars(room, guesses = room.round.guesses) {
     const set = new Set();
     for (const guess of guesses) {
+      // 答对的那一联整句都对，不算“猜出的字”。
+      if (guess.correct) continue;
       (guess.marksUpper || []).forEach((mark, i) => {
         if (mark !== 'absent' && guess.upper[i]) set.add(guess.upper[i]);
       });
@@ -1003,6 +1005,8 @@ export async function createGameServer(options = {}) {
     const globalOrder = [];
     const globalSeen = new Set();
     for (const guess of allGuesses) {
+      // 答对的那一联整句都对，不能拿来刷「猜出的字」。
+      if (guess.correct) continue;
       let entry = perPlayer.get(guess.playerId);
       if (!entry) {
         entry = { id: guess.playerId, name: guess.playerName, chars: [], seen: new Set(), maxAt: null };

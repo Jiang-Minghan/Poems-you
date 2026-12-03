@@ -1866,7 +1866,7 @@ function archiveRoundMarkup(h) {
   const topChars = Array.from(h.topGuesserChars || '').join(' ');
   const otherChars = Array.from(h.otherGuessedChars || '').join(' ');
   const topLine = h.topGuesserName
-    ? `猜字最多：${esc(h.topGuesserName)}，共猜出字：${esc(topChars)}${otherChars ? `（${esc(otherChars)}）` : ''}`
+    ? `猜字最多：${esc(h.topGuesserName)}，共猜出字：${topChars ? esc(topChars) : '无'}${topChars && otherChars ? `（${esc(otherChars)}）` : ''}`
     : '';
   const firstLine = h.winnerName
     ? `最快猜中：${esc(h.winnerName)} · ${h.winnerGuessCount} 次， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`
@@ -1971,7 +1971,7 @@ function drawArchiveCanvas(pageRounds, pageIndex = 1, pageCount = 1) {
     const topChars = Array.from(h.topGuesserChars || '').join(' ');
     const otherChars = Array.from(h.otherGuessedChars || '').join(' ');
     const topLine = h.topGuesserName
-      ? `猜字最多：${h.topGuesserName}，共猜出字：${topChars}${otherChars ? `（${otherChars}）` : ''}`
+      ? `猜字最多：${h.topGuesserName}，共猜出字：${topChars || '无'}${topChars && otherChars ? `（${otherChars}）` : ''}`
       : '';
     const firstLine = h.winnerName
       ? `最快猜中：${h.winnerName} · ${h.winnerGuessCount} 次， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`
