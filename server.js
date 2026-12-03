@@ -978,6 +978,45 @@ export async function createGameServer(options = {}) {
       if (idx >= 0) beforeCount = idx;
     }
     const guessedChars = revealedChars(room, allGuesses.slice(0, beforeCount));
+
+    // 全局猜字统计：每个玩家猜出的正确字（位置不限），按首次出现的先后排序。
+    const perPlayer = new Map();
+    const globalOrder = [];
+    const globalSeen = new Set();
+    for (const guess of allGuesses) {
+      let entry = perPlayer.get(guess.playerId);
+      if (!entry) {
+        entry = { id: guess.playerId, name: guess.playerName, chars: [], seen: new Set(), maxAt: null };
+        perPlayer.set(guess.playerId, entry);
+      }
+      (guess.marksUpper || []).forEach((mark, i) => {
+        const ch = guess.upper[i];
+        if (mark === 'absent' || !ch || entry.seen.has(ch)) return;
+        entry.seen.add(ch);
+        entry.chars.push(ch);
+        entry.maxAt = guess.at;
+        if (!globalSeen.has(ch)) { globalSeen.add(ch); globalOrder.push(ch); }
+      });
+      (guess.marksLower || []).forEach((mark, i) => {
+        const ch = guess.lower[i];
+        if (mark === 'absent' || !ch || entry.seen.has(ch)) return;
+        entry.seen.add(ch);
+        entry.chars.push(ch);
+        entry.maxAt = guess.at;
+        if (!globalSeen.has(ch)) { globalSeen.add(ch); globalOrder.push(ch); }
+      });
+    }
+    let topGuesser = null;
+    for (const entry of perPlayer.values()) {
+      if (!topGuesser) { topGuesser = entry; continue; }
+      if (entry.chars.length > topGuesser.chars.length) { topGuesser = entry; continue; }
+      if (entry.chars.length === topGuesser.chars.length
+        && (entry.maxAt || 0) < (topGuesser.maxAt || 0)) topGuesser = entry;
+    }
+    const topChars = topGuesser ? topGuesser.chars : [];
+    const topSet = new Set(topChars);
+    const otherChars = globalOrder.filter(ch => !topSet.has(ch));
+
     room.history.push({
       number: room.round.number,
       length: room.round.length,
@@ -990,6 +1029,11 @@ export async function createGameServer(options = {}) {
       totalGuesses: allGuesses.length,
       guessesBeforeWinner: beforeCount,
       guessedChars: guessedChars.join(''),
+      revealedChars: globalOrder.join(''),
+      topGuesserId: topGuesser ? topGuesser.id : null,
+      topGuesserName: topGuesser ? topGuesser.name : null,
+      topGuesserChars: topChars.join(''),
+      otherGuessedChars: otherChars.join(''),
       startedAt: room.round.startedAt,
       endedAt: room.round.endedAt,
     });
