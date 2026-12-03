@@ -873,7 +873,7 @@ function setupMarkup() {
       ${inviteStripMarkup()}
       <div class="setup-alt">
         <button type="button" class="text-link" data-action="invite-bot">
-          请诗灵入席猜题 · 每三笔落一联
+          请诗灵入席猜题
         </button>
         <button type="button" class="text-link" data-action="poet">
           让诗灵替我出这联
@@ -1727,7 +1727,7 @@ function inviteBot() {
   runAction(null, '', async () => {
     const data = await roomRequest('invite-bot');
     applyState(data.state);
-    toast('诗灵入席了，每三笔它会落一联。');
+    toast('诗灵入席了。');
   });
 }
 
