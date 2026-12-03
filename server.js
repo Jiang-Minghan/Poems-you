@@ -1038,15 +1038,14 @@ export async function createGameServer(options = {}) {
     const guessedChars = revealedChars(room, allGuesses.slice(0, beforeCount));
 
     // 全局猜字统计：每个玩家猜出的正确字（位置不限），按首次出现的先后排序。
-    // 只统计「第一个人猜中之前」的落笔：猜中之后大家再猜，不算进猜字榜。
-    const firstSolve = allGuesses.findIndex(g => g.correct);
-    const statGuesses = firstSolve >= 0 ? allGuesses.slice(0, firstSolve) : allGuesses;
+    // 统计全部「没猜中」的落笔（猜中之后别人再猜中的字也算），只排除答对的那一联。
+    const statGuesses = allGuesses;
     const perPlayer = new Map();
     const globalOrder = [];
     const globalSeen = new Set();
     for (const guess of statGuesses) {
-      // 答对的那一联整句都对，不能拿来刷「猜出的字」。
-      if (guess.correct) continue;
+      // 答对的那一联整句都对；诗灵只是陪玩的机器人，它的落笔都不计入猜字榜。
+      if (guess.correct || guess.playerId === BOT_ID) continue;
       let entry = perPlayer.get(guess.playerId);
       if (!entry) {
         entry = { id: guess.playerId, name: guess.playerName, chars: [], seen: new Set(), maxAt: null };
