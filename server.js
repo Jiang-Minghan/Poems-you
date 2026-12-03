@@ -412,7 +412,6 @@ function publicRound(room, meta, viewer) {
     : round.guesses.filter(g => {
         const guesser = room.players.get(g.playerId);
         return !!guesser
-          && !guesser.isBot
           && guesser.id !== room.hostId
           && !round.outcomes.has(guesser.id);
       });
@@ -424,6 +423,8 @@ function publicRound(room, meta, viewer) {
     status: round.status,
     length: round.length,
     totalLength: round.length * 2,
+    setterId: round.setterId || null,
+    setterName: round.setterName || null,
     guesses: visibleGuesses.map(g => ({
       id: g.id,
       playerId: g.playerId,
@@ -600,6 +601,7 @@ export async function createGameServer(options = {}) {
       hostId: host ? host.id : null,
       hostName: host ? host.name : null,
       practice: !!room.practice,
+      botMode: room.botMode || null,
       players,
       round: publicRound(room, meta, viewer),
       events: room.events.slice(-8),
@@ -704,6 +706,7 @@ export async function createGameServer(options = {}) {
       hostId: null,
       paletteIndex: 0,
       practice: !!withBotHost,
+      botMode: null,
       players: new Map(),
       round: emptyRound(),
       events: [],
@@ -776,7 +779,77 @@ export async function createGameServer(options = {}) {
     return chosen;
   }
 
-  function startRound(room, answer, { byBot = false } = {}) {
+  function revealedChars(room) {
+    const set = new Set();
+    for (const guess of room.round.guesses) {
+      (guess.marksUpper || []).forEach((mark, i) => {
+        if (mark !== 'absent' && guess.upper[i]) set.add(guess.upper[i]);
+      });
+      (guess.marksLower || []).forEach((mark, i) => {
+        if (mark !== 'absent' && guess.lower[i]) set.add(guess.lower[i]);
+      });
+    }
+    return [...set];
+  }
+
+  function botPickAnswer(room) {
+    const n = room.round.length;
+    const used = room.usedAnswers;
+    const already = new Set(room.round.guesses.map(g => coupletKey(g.upper, g.lower)));
+    const fresh = pick => !used.has(coupletKey(pick.upper, pick.lower))
+      && !already.has(coupletKey(pick.upper, pick.lower));
+    const chars = revealedChars(room);
+    const search = coupletSearch;
+
+    if (search.fixed && search.fixed[n]) {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const ch = chars.length ? chars[crypto.randomInt(chars.length)] : null;
+        const clues = ch ? [{ char: ch, pos: 0 }] : [];
+        const probe = scanFinder(search, n, clues, 0, 1);
+        if (!probe.total) continue;
+        const offset = crypto.randomInt(probe.total);
+        const found = scanFinder(search, n, clues, offset, 8);
+        const pick = found.matches.find(fresh);
+        if (pick) return pick;
+      }
+    }
+
+    const pool = couplets.filter(c => c.upper.length === n && fresh(c));
+    if (pool.length) return pool[crypto.randomInt(pool.length)];
+    return null;
+  }
+
+  function botGuess(room) {
+    const bot = room.players.get(BOT_ID);
+    if (!bot || room.round.status !== 'playing') return;
+    if (room.round.outcomes.has(BOT_ID)) return;
+    const picked = botPickAnswer(room);
+    if (!picked) return;
+    const upper = picked.upper;
+    const lower = picked.lower;
+    const marked = markCouplet(room.round.answer, { upper, lower });
+    const won = marked.correct || coupletDiff(room.round.answer, { upper, lower }) <= 1;
+    room.round.guesses.push({
+      id: makeGuessId(),
+      playerId: BOT_ID,
+      playerName: BOT_NAME,
+      upper,
+      lower,
+      marksUpper: marked.upper,
+      marksLower: marked.lower,
+      correct: won,
+      at: now(),
+    });
+    if (won) {
+      room.round.outcomes.set(BOT_ID, 'solved');
+      room.round.solvers.push(BOT_ID);
+      addEvent(room, 'bot', `${BOT_NAME} 也猜中了一联`);
+    } else {
+      addEvent(room, 'bot', `${BOT_NAME} 落了一笔`);
+    }
+  }
+
+  function startRound(room, answer, { byBot = false, setterId = null, setterName = null } = {}) {
     const checked = sanitizeCouplet(answer.upper, answer.lower);
     if (checked.invalid || !checked.upper.text || !checked.lower.text) {
       throw new HttpError(400, 'invalid_chars', '谜底里只能有汉字。');
@@ -790,13 +863,13 @@ export async function createGameServer(options = {}) {
       upper: canonicalChars(checked.upper.text),
       lower: canonicalChars(checked.lower.text),
     };
-    const setter = room.players.get(room.hostId);
+    const setter = room.players.get(setterId || room.hostId);
     room.round = {
       ...emptyRound(room.round.number + 1, len),
       status: 'playing',
       answer: answerText,
-      setterId: room.hostId,
-      setterName: setter ? setter.name : (byBot ? BOT_NAME : null),
+      setterId: setterId || room.hostId,
+      setterName: setterName || (setter ? setter.name : (byBot ? BOT_NAME : null)),
       startedAt: now(),
     };
     room.usedAnswers.add(coupletKey(answerText.upper, answerText.lower));
@@ -849,6 +922,21 @@ export async function createGameServer(options = {}) {
     const winnerGuesses = winner
       ? room.round.guesses.filter(g => g.playerId === winner.id).length
       : 0;
+    const allGuesses = room.round.guesses;
+    let beforeCount = allGuesses.length;
+    if (winner) {
+      const idx = allGuesses.findIndex(g => g.playerId === winner.id && g.correct);
+      if (idx >= 0) beforeCount = idx;
+    }
+    const guessedChars = [];
+    const seenChars = new Set();
+    for (const guess of allGuesses.slice(0, beforeCount)) {
+      for (const ch of `${guess.upper}${guess.lower}`) {
+        if (seenChars.has(ch)) continue;
+        seenChars.add(ch);
+        guessedChars.push(ch);
+      }
+    }
     room.history.push({
       number: room.round.number,
       length: room.round.length,
@@ -858,11 +946,19 @@ export async function createGameServer(options = {}) {
       winnerId: winner ? winner.id : null,
       winnerName: winner ? winner.name : null,
       winnerGuessCount: winnerGuesses,
+      totalGuesses: allGuesses.length,
+      guessesBeforeWinner: beforeCount,
+      guessedChars: guessedChars.join(''),
       startedAt: room.round.startedAt,
       endedAt: room.round.endedAt,
     });
-    if (room.history.length > 60) room.history.splice(0, room.history.length - 60);
     room.updatedAt = now();
+    // 诗灵只是这一局的临时角色，本局结束后自动离席。
+    if (!room.practice && room.botMode) {
+      const bot = room.players.get(BOT_ID);
+      room.botMode = null;
+      if (bot) removePlayer(room, bot, { silent: true });
+    }
     return true;
   }
 
@@ -1247,6 +1343,10 @@ export async function createGameServer(options = {}) {
           addEvent(room, 'solved', `${player.name} 猜中了，退出本局`);
           maybeFinishRound(room);
         }
+        if (room.round.status === 'playing' && room.botMode === 'guesser') {
+          const humanGuesses = room.round.guesses.filter(g => g.playerId !== BOT_ID).length;
+          if (humanGuesses % 3 === 0) botGuess(room);
+        }
         room.updatedAt = now();
         broadcast(room);
         return sendJson(res, 200, {
@@ -1384,18 +1484,54 @@ export async function createGameServer(options = {}) {
         if (room.round.status === 'playing') {
           throw new HttpError(409, 'playing', '这一局还没结束。');
         }
-        if (room.round.status === 'setup') {
-          requireHost(room, player);
-        } else if (room.round.status === 'revealed') {
-          if (room.hostId !== BOT_ID) requireHost(room, player);
-          enterSetup(room);
+        if (room.practice) {
+          if (room.round.status === 'revealed') enterSetup(room);
+          const bot = ensureBot(room);
+          room.hostId = bot.id;
+          const chosen = pickCouplet(room);
+          addEvent(room, 'bot', `${BOT_NAME} 又铺了一联`);
+          startRound(room, chosen, { byBot: true, setterId: BOT_ID, setterName: BOT_NAME });
+          room.updatedAt = now();
+          broadcast(room);
+          return sendJson(res, 200, { state: publicState(room, player) });
         }
-        const bot = ensureBot(room);
-        room.hostId = bot.id;
+        requireHost(room, player);
+        if (room.round.status === 'revealed') enterSetup(room);
+        ensureBot(room);
+        room.botMode = 'setter';
         const chosen = pickCouplet(room);
-        addEvent(room, 'host', `${player.name} 请诗灵出联`);
-        startRound(room, chosen, { byBot: true });
+        addEvent(room, 'bot', `${player.name} 请诗灵出题，出题权仍留在自己手上`);
+        startRound(room, chosen, { byBot: true, setterId: BOT_ID, setterName: BOT_NAME });
         room.updatedAt = now();
+        broadcast(room);
+        return sendJson(res, 200, { state: publicState(room, player) });
+      }
+
+      if (action === 'invite-bot' && req.method === 'POST') {
+        requireHost(room, player);
+        if (room.practice) {
+          throw new HttpError(400, 'practice', '练习局里诗灵已经在出题。');
+        }
+        ensureBot(room);
+        room.botMode = 'guesser';
+        addEvent(room, 'bot', `${player.name} 请诗灵入席猜题`);
+        room.updatedAt = now();
+        broadcast(room);
+        return sendJson(res, 200, { state: publicState(room, player) });
+      }
+
+      if (action === 'kick' && req.method === 'POST') {
+        requireHost(room, player);
+        const target = room.players.get(String(body.targetId || ''));
+        if (!target || target.isBot || target.id === player.id) {
+          throw new HttpError(400, 'bad_target', '只能请席间的其他客人离席。');
+        }
+        room.round.outcomes.delete(target.id);
+        room.round.solvers = room.round.solvers.filter(id => id !== target.id);
+        addEvent(room, 'leave', `${player.name} 请 ${target.name} 离席`);
+        removePlayer(room, target, { silent: true });
+        room.updatedAt = now();
+        maybeFinishRound(room);
         broadcast(room);
         return sendJson(res, 200, { state: publicState(room, player) });
       }

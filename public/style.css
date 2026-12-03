@@ -1053,6 +1053,15 @@ html[data-theme="dark"] .grain { mix-blend-mode: screen; opacity: calc(var(--c-n
   color: var(--c-accent);
   letter-spacing: 0.03em;
 }
+.history-stats {
+  margin: 4px 0 0;
+  font-size: 9.5px;
+  line-height: 1.6;
+  color: var(--c-inkSoft);
+  letter-spacing: 0.02em;
+}
+.kick-btn { color: var(--c-inkSoft); }
+.kick-btn:hover { color: #a3493f; border-bottom-color: currentColor; }
 .history-actions {
   display: flex;
   gap: 7px;

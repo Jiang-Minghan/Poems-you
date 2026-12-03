@@ -674,6 +674,11 @@ function renderPlayers() {
                  data-player="${escAttr(p.id)}"
                  title="${escAttr(`查看 ${p.name} 的猜测历史`)}">历史</button>`;
     }
+    if (st.hostId === app.meId && !mine && !p.isBot) {
+      action += `<button type="button" class="transfer-btn kick-btn" data-action="kick"
+                 data-player="${escAttr(p.id)}"
+                 title="${escAttr(`请 ${p.name} 离席`)}">剔除</button>`;
+    }
     const outcomeClass = p.outcome === 'solved' ? 'is-solved' : p.outcome === 'gaveup' ? 'is-gaveup' : '';
     return `
       <div class="player ${mine ? 'is-me' : ''} ${offline ? 'is-offline' : ''} ${outcomeClass}">
@@ -756,6 +761,7 @@ function renderStage() {
   const st = app.state;
   const stage = $('#stage');
   if (!st || !stage) return;
+  restoreDrafts();
 
   const focus = captureFocus();
   const oldBoard = $('#board');
@@ -866,8 +872,11 @@ function setupMarkup() {
 
       ${inviteStripMarkup()}
       <div class="setup-alt">
+        <button type="button" class="text-link" data-action="invite-bot">
+          请诗灵入席猜题 · 每三笔落一联
+        </button>
         <button type="button" class="text-link" data-action="poet">
-          一个人先玩 · 让诗灵替我出联
+          让诗灵替我出这联
           <svg class="icon"><use href="#i-arrow"></use></svg>
         </button>
       </div>
@@ -973,6 +982,7 @@ function hostWatchMarkup() {
   const st = app.state;
   const r = st.round;
   const noGuessers = (r.guesserCount || 0) === 0;
+  const canInvite = !st.practice && st.botMode !== 'guesser';
   return `
     <div class="host-watch">
       <div class="host-watch-copy">
@@ -981,6 +991,7 @@ function hostWatchMarkup() {
           ? '席间还没有人猜题。'
           : `还有 ${r.activeGuessers || 0} 人没结束；你也可以直接结束本局。`}</span>
       </div>
+      ${canInvite ? '<button type="button" class="btn quiet" data-action="invite-bot">请诗灵猜</button>' : ''}
       <button type="button" class="btn quiet" data-action="reveal">结束本局</button>
     </div>`;
 }
@@ -1237,6 +1248,9 @@ function bindRoom() {
     if (btn.dataset.action === 'history') {
       event.preventDefault();
       openHistory(btn.dataset.player);
+    } else if (btn.dataset.action === 'kick') {
+      event.preventDefault();
+      kickPlayer(btn.dataset.player);
     }
   });
 
@@ -1282,6 +1296,9 @@ function onStageClick(event) {
   } else if (action === 'poet') {
     event.preventDefault();
     summonPoet();
+  } else if (action === 'invite-bot') {
+    event.preventDefault();
+    inviteBot();
   } else if (action === 'transfer') {
     event.preventDefault();
     openTransferDialog();
@@ -1307,13 +1324,49 @@ function onStageInput(event) {
   const el = event.target;
   if (el.id === 'puzzle-input') {
     app.draftPuzzle = el.value;
+    saveDrafts();
     const err = $('#puzzle-error');
     if (err) err.textContent = '';
     updatePuzzlePreview();
   } else if (el.id === 'guess-input') {
     app.draftGuess = el.value;
+    saveDrafts();
     updateGuessCount();
   }
+}
+
+function draftKey() {
+  return app.roomCode ? `sg.draft.${app.roomCode}` : '';
+}
+
+function saveDrafts() {
+  const key = draftKey();
+  if (!key) return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify({
+      guess: app.draftGuess || '',
+      puzzle: app.draftPuzzle || '',
+      round: app.state?.round?.number ?? null,
+    }));
+  } catch {}
+}
+
+function restoreDrafts() {
+  const key = draftKey();
+  if (!key || !app.state) return;
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch {}
+  if (!saved) return;
+  if (saved.round !== null && saved.round !== app.state.round.number) return;
+  const r = app.state.round;
+  if (r.status === 'playing' && !app.draftGuess && saved.guess) app.draftGuess = saved.guess;
+  if (r.status === 'setup' && !app.draftPuzzle && saved.puzzle) app.draftPuzzle = saved.puzzle;
+}
+
+function clearDrafts() {
+  const key = draftKey();
+  if (!key) return;
+  try { sessionStorage.removeItem(key); } catch {}
 }
 
 function setSetupLength(len) {
@@ -1392,6 +1445,7 @@ async function submitGuess() {
     const data = await roomRequest('guess', { text: raw });
     app.draftGuess = '';
     if (input) input.value = '';
+    saveDrafts();
     applyState(data.state);
     return true;
   } catch (err) {
@@ -1446,6 +1500,7 @@ async function submitPuzzle() {
   try {
     const data = await roomRequest('puzzle', { text: raw, length: len });
     app.draftPuzzle = '';
+    saveDrafts();
     applyState(data.state);
     toast('联已挂出，等大家落笔。');
     return true;
@@ -1643,7 +1698,7 @@ function confirmLeave() {
 function summonPoet() {
   if (!app.state || app.state.round.status === 'playing') return;
   const isHost = app.state.hostId === app.meId;
-  if (app.state.round.status === 'revealed' && app.state.hostId === 'bot-poet') {
+  if (app.state.practice) {
     runAction(null, '', async () => {
       const data = await roomRequest('poet');
       applyState(data.state);
@@ -1655,13 +1710,41 @@ function summonPoet() {
   openDialog({
     eyebrow: '诗灵',
     title: '让诗灵出这一联？',
-    body: '<p>诗灵会从名句里藏一联五言或七言。你会坐回猜题席。</p>',
-    confirmLabel: '交给诗灵',
+    body: '<p>诗灵会从名句里藏一联五言或七言。出题权仍在你手上，本局结束后诗灵自动离席。</p>',
+    confirmLabel: '请诗灵出题',
     cancelLabel: '自己来',
     onConfirm: async () => {
       const data = await roomRequest('poet');
       applyState(data.state);
       toast('诗灵铺好了新联。');
+      return true;
+    },
+  });
+}
+
+function inviteBot() {
+  if (!app.state || app.state.practice) return;
+  runAction(null, '', async () => {
+    const data = await roomRequest('invite-bot');
+    applyState(data.state);
+    toast('诗灵入席了，每三笔它会落一联。');
+  });
+}
+
+function kickPlayer(playerId) {
+  const st = app.state;
+  const target = st?.players.find(p => p.id === playerId);
+  if (!st || !target || st.hostId !== app.meId) return;
+  openDialog({
+    eyebrow: '清席',
+    title: `请 ${target.name} 离席？`,
+    body: '<p>TA 会立即离开这一席，刚才的落笔仍留在回溯里。</p>',
+    confirmLabel: '请 TA 离席',
+    danger: true,
+    onConfirm: async () => {
+      const data = await roomRequest('kick', { targetId: playerId });
+      applyState(data.state);
+      toast(`${target.name} 已离席。`);
       return true;
     },
   });
@@ -1783,6 +1866,9 @@ function archiveRoundMarkup(h) {
   const result = practice
     ? (h.winnerName ? `${h.winnerGuessCount} 次猜中` : '未猜中')
     : (h.winnerName ? `最快：${esc(h.winnerName)} · ${h.winnerGuessCount} 次` : '最快：无人猜中');
+  const guessed = h.guessedChars || '';
+  const stats = `最快猜中前共 ${h.guessesBeforeWinner ?? 0} 笔 · 全局限 ${h.totalGuesses ?? 0} 笔`
+    + (guessed ? ` · 猜出字：${esc(guessed)}` : '');
   return `
     <article class="history-round">
       <div class="history-round-head">
@@ -1794,6 +1880,7 @@ function archiveRoundMarkup(h) {
         <p>${esc(h.answer.lower)}</p>
       </div>
       <p class="history-result">${result}</p>
+      <p class="history-stats">${stats}</p>
     </article>`;
 }
 
@@ -1831,7 +1918,7 @@ function drawArchiveCanvas(pageRounds, pageIndex = 1, pageCount = 1) {
   const rounds = pageRounds;
   const W = 1080;
   const PAD = 64;
-  const ITEM_H = 280;
+  const ITEM_H = 320;
   const H = 220 + Math.max(1, rounds.length) * ITEM_H + 90;
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -1883,7 +1970,21 @@ function drawArchiveCanvas(pageRounds, pageIndex = 1, pageCount = 1) {
     ctx.fillText(practice
       ? (h.winnerName ? `${h.winnerGuessCount} 次猜中` : '未猜中')
       : (h.winnerName ? `最快：${h.winnerName} · ${h.winnerGuessCount} 次` : '最快：无人猜中'), PAD, y);
-    y += 44;
+    y += 40;
+    const guessed = h.guessedChars || '';
+    const head = `最快猜中前 ${h.guessesBeforeWinner ?? 0} 笔 · 全局 ${h.totalGuesses ?? 0} 笔`;
+    const full = guessed ? `${head} · 猜出：${guessed}` : head;
+    ctx.fillStyle = inkSoft;
+    ctx.font = '20px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const perLine = 46;
+    const firstLine = full.slice(0, perLine);
+    ctx.fillText(firstLine, PAD, y);
+    y += 28;
+    if (full.length > perLine) {
+      ctx.fillText(`${full.slice(perLine, perLine * 2)}${full.length > perLine * 2 ? '…' : ''}`, PAD, y);
+      y += 28;
+    }
+    y += 30;
     ctx.strokeStyle = line;
     ctx.lineWidth = 1;
     ctx.beginPath();
