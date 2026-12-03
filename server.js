@@ -779,9 +779,9 @@ export async function createGameServer(options = {}) {
     return chosen;
   }
 
-  function revealedChars(room) {
+  function revealedChars(room, guesses = room.round.guesses) {
     const set = new Set();
-    for (const guess of room.round.guesses) {
+    for (const guess of guesses) {
       (guess.marksUpper || []).forEach((mark, i) => {
         if (mark !== 'absent' && guess.upper[i]) set.add(guess.upper[i]);
       });
@@ -798,25 +798,48 @@ export async function createGameServer(options = {}) {
     const already = new Set(room.round.guesses.map(g => coupletKey(g.upper, g.lower)));
     const fresh = pick => !used.has(coupletKey(pick.upper, pick.lower))
       && !already.has(coupletKey(pick.upper, pick.lower));
-    const chars = revealedChars(room);
+    const revealed = revealedChars(room);
+    const revealedSet = new Set(revealed);
+    const answerChars = new Set(`${room.round.answer.upper}${room.round.answer.lower}`);
     const search = coupletSearch;
 
+    // 诗灵知道谜底，但每次最多只揭一个还没猜出的字，而且必须带上所有已猜出的字。
+    const fits = (pick, maxNew) => {
+      const text = `${pick.upper}${pick.lower}`;
+      for (const ch of revealedSet) if (!text.includes(ch)) return false;
+      const fresh2 = new Set();
+      for (const ch of text) {
+        if (revealedSet.has(ch)) continue;
+        if (answerChars.has(ch)) fresh2.add(ch);
+      }
+      return fresh2.size <= maxNew && fresh(pick);
+    };
+
     if (search.fixed && search.fixed[n]) {
-      for (let attempt = 0; attempt < 10; attempt += 1) {
-        const ch = chars.length ? chars[crypto.randomInt(chars.length)] : null;
-        const clues = ch ? [{ char: ch, pos: 0 }] : [];
-        const probe = scanFinder(search, n, clues, 0, 1);
-        if (!probe.total) continue;
-        const offset = crypto.randomInt(probe.total);
-        const found = scanFinder(search, n, clues, offset, 8);
-        const pick = found.matches.find(fresh);
-        if (pick) return pick;
+      for (let maxNew = 1; maxNew <= 2; maxNew += 1) {
+        for (let round = 0; round < 6; round += 1) {
+          const pool = [];
+          const clueChars = revealed.length ? revealed : [null];
+          for (const ch of clueChars.slice(0, 3)) {
+            const clueList = ch ? [{ char: ch, pos: 0 }] : [];
+            const probe = scanFinder(search, n, clueList, 0, 1);
+            if (!probe.total) continue;
+            const start = crypto.randomInt(probe.total);
+            const scanned = scanFinder(search, n, clueList, start, 60);
+            pool.push(...scanned.matches);
+            if (start > 0) pool.push(...scanFinder(search, n, clueList, 0, 30).matches);
+            if (pool.length > 160) break;
+          }
+          const hit = pool.find(pick => fits(pick, maxNew));
+          if (hit) return hit;
+        }
       }
     }
 
-    const pool = couplets.filter(c => c.upper.length === n && fresh(c));
-    if (pool.length) return pool[crypto.randomInt(pool.length)];
-    return null;
+    const fallback = couplets.filter(c => c.upper.length === n && fresh(c));
+    const relaxed = fallback.find(pick => fits(pick, 3));
+    if (relaxed) return relaxed;
+    return fallback.length ? fallback[crypto.randomInt(fallback.length)] : null;
   }
 
   function botGuess(room) {
@@ -928,15 +951,7 @@ export async function createGameServer(options = {}) {
       const idx = allGuesses.findIndex(g => g.playerId === winner.id && g.correct);
       if (idx >= 0) beforeCount = idx;
     }
-    const guessedChars = [];
-    const seenChars = new Set();
-    for (const guess of allGuesses.slice(0, beforeCount)) {
-      for (const ch of `${guess.upper}${guess.lower}`) {
-        if (seenChars.has(ch)) continue;
-        seenChars.add(ch);
-        guessedChars.push(ch);
-      }
-    }
+    const guessedChars = revealedChars(room, allGuesses.slice(0, beforeCount));
     room.history.push({
       number: room.round.number,
       length: room.round.length,
