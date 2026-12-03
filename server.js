@@ -871,6 +871,19 @@ export async function createGameServer(options = {}) {
     const fallback = couplets.filter(c => c.upper.length === n && fresh(c));
     const relaxed = fallback.find(pick => match(pick, 3));
     if (relaxed) return relaxed;
+
+    // 最后的兜底也必须带上已猜出的字：宁可多揭几个新字，也不能整联全错。
+    if (revealed.length && search.fixed && search.fixed[n] && search.counts?.[n]) {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const offset = crypto.randomInt(search.counts[n]);
+        const pool = scanFinder(search, n, [{ char: revealed[0], pos: 0 }], offset, 200).matches;
+        const hit = pool.find(pick => {
+          const text = `${pick.upper}${pick.lower}`;
+          return revealed.every(ch => text.includes(ch)) && fresh(pick);
+        });
+        if (hit) return hit;
+      }
+    }
     return fallback.length ? fallback[crypto.randomInt(fallback.length)] : null;
   }
 
