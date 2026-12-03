@@ -1896,22 +1896,36 @@ function exportRoundImage() {
   const guesses = r.guesses || [];
   const W = 1080;
   const PAD = 64;
-  const ROW_H = 168;
-  const HEAD = 300;
+  const TILE = 58;
+  const GAP = 9;
+  const ROW_H = 210;
+  const HEAD = r.answer ? 340 : 250;
   const H = HEAD + Math.max(1, guesses.length) * ROW_H + 120;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   const paper = archiveColor('--c-paper', '#f7efeb');
+  const paper2 = archiveColor('--c-paper2', '#efe3dd');
   const ink = archiveColor('--c-ink', '#3b2c27');
   const inkSoft = archiveColor('--c-inkSoft', '#6a5d58');
   const accent = archiveColor('--c-accent', '#8a5b50');
   const line = archiveColor('--c-line', '#ddd4d0');
-  const colors = {
-    absent: archiveColor('--c-absent', '#8a8a80'),
-    present: archiveColor('--c-present', '#b08a3e'),
-    correct: archiveColor('--c-correct', '#3f7a5e'),
+  const tileColor = {
+    absent: [archiveColor('--c-absent', '#8a8a80'), archiveColor('--c-onAbsent', '#fff')],
+    present: [archiveColor('--c-present', '#b08a3e'), archiveColor('--c-onPresent', '#fff')],
+    correct: [archiveColor('--c-correct', '#3f7a5e'), archiveColor('--c-onCorrect', '#fff')],
+  };
+  const MARK = { absent: '×', present: '◐', correct: '✓' };
+
+  const roundRect = (x, y, w, h, radius) => {
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
   };
 
   ctx.fillStyle = paper;
@@ -1920,46 +1934,75 @@ function exportRoundImage() {
   ctx.fillRect(0, 0, W, 12);
   ctx.textBaseline = 'top';
   ctx.fillStyle = ink;
-  ctx.font = '600 52px "Noto Serif SC", "Songti SC", serif';
-  ctx.fillText('诗光与你 · 本局落笔', PAD, 68);
+  ctx.font = '600 50px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText('诗光与你 · 本局落笔', PAD, 64);
   ctx.fillStyle = inkSoft;
   ctx.font = '22px "PingFang SC", "Microsoft YaHei", sans-serif';
-  const meta = [`第 ${r.number} 局`, r.length === 5 ? '五言' : '七言'];
-  if (!st.practice && r.setterName) meta.push(`出题：${r.setterName}`);
-  ctx.fillText(meta.join(' · '), PAD, 140);
+  const meta = ['第 ' + r.number + ' 局', r.length === 5 ? '五言' : '七言'];
+  if (!st.practice && r.setterName) meta.push('出题：' + r.setterName);
+  ctx.fillText(meta.join(' · '), PAD, 134);
 
   let y = 196;
   if (r.answer) {
+    ctx.fillStyle = accent;
+    ctx.font = '20px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('谜底', PAD, y);
     ctx.fillStyle = ink;
-    ctx.font = '600 34px "Noto Serif SC", "Songti SC", serif';
-    ctx.fillText(r.answer.upper, PAD, y);
-    ctx.fillText(r.answer.lower, PAD, y + 44);
-    y += 120;
+    ctx.font = '600 38px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(r.answer.upper, PAD, y + 34);
+    ctx.fillText(r.answer.lower, PAD, y + 86);
+    y += 160;
   }
 
-  const drawLine = (text, marks, top) => {
-    let x = PAD;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PAD, y - 12);
+  ctx.lineTo(W - PAD, y - 12);
+  ctx.stroke();
+  y += 10;
+
+  const drawTiles = (text, marks, left, top) => {
     [...text].forEach((ch, i) => {
-      ctx.fillStyle = colors[marks?.[i] || 'absent'] || colors.absent;
-      ctx.font = '600 34px "Noto Serif SC", "Songti SC", serif';
-      ctx.fillText(ch, x, top);
-      x += 40;
+      const mark = marks?.[i] || 'absent';
+      const [bg, fg] = tileColor[mark] || tileColor.absent;
+      const x = left + i * (TILE + GAP);
+      ctx.fillStyle = bg;
+      roundRect(x, top, TILE, TILE, 8);
+      ctx.fill();
+      ctx.fillStyle = fg;
+      ctx.font = '600 30px "Noto Serif SC", "Songti SC", serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(ch, x + TILE / 2, top + 12);
+      ctx.font = '600 11px "PingFang SC", sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.fillText(MARK[mark] || '·', x + TILE - 11, top + TILE - 16);
+      ctx.textAlign = 'left';
     });
   };
 
   for (const g of guesses) {
+    ctx.fillStyle = paper2;
+    roundRect(PAD - 14, y - 10, W - PAD * 2 + 28, ROW_H - 34, 12);
+    ctx.fill();
+
     ctx.fillStyle = accent;
-    ctx.font = '600 24px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(g.playerName, PAD, y);
-    drawLine(g.upper, g.marksUpper, y + 40);
-    drawLine(g.lower, g.marksLower, y + 84);
-    y += ROW_H;
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(PAD, y - 20);
-    ctx.lineTo(W - PAD, y - 20);
-    ctx.stroke();
+    ctx.arc(PAD + 14, y + 16, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = tileColor.correct[1];
+    ctx.font = '600 15px "Noto Serif SC", "Songti SC", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText((g.playerName || '?').slice(0, 1), PAD + 14, y + 8);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = inkSoft;
+    ctx.font = '600 20px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(g.playerName, PAD + 42, y + 6);
+
+    drawTiles(g.upper, g.marksUpper, PAD + 42, y + 38);
+    drawTiles(g.lower, g.marksLower, PAD + 42, y + 38 + TILE + GAP);
+    y += ROW_H;
   }
   if (!guesses.length) {
     ctx.fillStyle = inkSoft;
@@ -1979,7 +2022,7 @@ function exportRoundImage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `诗光与你-第${r.number}局-落笔-${app.roomCode || 'room'}.png`;
+    a.download = '诗光与你-第' + r.number + '局-落笔-' + (app.roomCode || 'room') + '.png';
     document.body.appendChild(a);
     a.click();
     a.remove();
