@@ -771,6 +771,7 @@ html[data-theme="dark"] .grain { mix-blend-mode: screen; opacity: calc(var(--c-n
   border-radius: 10px;
   transition: background 180ms ease;
 }
+.player-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; justify-self: end; }
 .player:hover { background: color-mix(in srgb, var(--c-paper2) 76%, transparent); }
 .player.is-me { background: color-mix(in srgb, var(--c-accent) 6%, transparent); }
 .player.is-offline { opacity: 0.62; }
@@ -859,8 +860,7 @@ html[data-theme="dark"] .grain { mix-blend-mode: screen; opacity: calc(var(--c-n
   font-size: 10px;
   color: var(--c-inkSoft);
   cursor: pointer;
-  letter-spacing: 0.02em;
-  border-bottom: 1px solid transparent;
+  letter-spacing: 0.02em;  border-bottom: 1px solid transparent;
   white-space: nowrap;
 }
 .transfer-btn:hover {

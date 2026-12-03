@@ -694,7 +694,7 @@ function renderPlayers() {
           </span>
           <span class="player-sub">${sub}</span>
         </span>
-        ${action}
+        ${action ? `<span class="player-actions">${action}</span>` : ''}
       </div>`;
   }).join('');
 }
