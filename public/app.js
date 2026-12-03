@@ -1869,8 +1869,8 @@ function archiveRoundMarkup(h) {
     ? `猜字最多：${esc(h.topGuesserName)}，共猜出字：${topChars ? esc(topChars) : '无'}${topChars && otherChars ? `（${esc(otherChars)}）` : ''}`
     : '';
   const firstLine = h.winnerName
-    ? `最快猜中：${esc(h.winnerName)} · ${h.winnerGuessCount} 次， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`
-    : `最快猜中：无人猜中， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`;
+    ? `最快猜中：${esc(h.winnerName)}，猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`
+    : `最快猜中：无人猜中，猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`;
   return `
     <article class="history-round">
       <div class="history-round-head">
@@ -1974,8 +1974,8 @@ function drawArchiveCanvas(pageRounds, pageIndex = 1, pageCount = 1) {
       ? `猜字最多：${h.topGuesserName}，共猜出字：${topChars || '无'}${topChars && otherChars ? `（${otherChars}）` : ''}`
       : '';
     const firstLine = h.winnerName
-      ? `最快猜中：${h.winnerName} · ${h.winnerGuessCount} 次， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`
-      : `最快猜中：无人猜中， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`;
+      ? `最快猜中：${h.winnerName}，猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`
+      : `最快猜中：无人猜中，猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`;
     ctx.fillStyle = h.winnerName ? accent : inkSoft;
     ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(firstLine.slice(0, 40), PAD, y);
