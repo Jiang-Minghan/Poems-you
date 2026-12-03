@@ -898,9 +898,10 @@ export async function createGameServer(options = {}) {
     const relaxed = fallback.find(pick => accept(pick, 2));
     if (relaxed) return relaxed;
 
-    // 兜底也必须带上已猜出的字，宁可多揭几个新字也不能整联全错。
-    if (canScan && revealed.length) {
-      const pool = scanBy(revealed, 500);
+    // 兜底也必须带上已猜出的字；一个字都没猜出时，至少沾一个谜底里的字。
+    if (canScan) {
+      const clueChars = revealed.length ? revealed : [[...answerChars][0]];
+      const pool = scanBy(clueChars, 500);
       const hit = pool.find(pick => fresh(pick));
       if (hit) return hit;
     }
