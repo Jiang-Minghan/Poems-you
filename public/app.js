@@ -1023,6 +1023,7 @@ function revealMarkup() {
   } else {
     actions += `<span class="reveal-hint">等 <b>${esc(st.hostName || '席主')}</b> 铺开下一局。</span>`;
   }
+  actions += `<button type="button" class="btn quiet" data-action="export-round">导出本局</button>`;
   actions += `<button type="button" class="btn quiet" data-action="copy-invite">复制邀请</button>`;
 
   return `
@@ -1299,6 +1300,9 @@ function onStageClick(event) {
   } else if (action === 'invite-bot') {
     event.preventDefault();
     inviteBot();
+  } else if (action === 'export-round') {
+    event.preventDefault();
+    exportRoundImage();
   } else if (action === 'transfer') {
     event.preventDefault();
     openTransferDialog();
@@ -1883,6 +1887,105 @@ function archiveRoundMarkup(h) {
       </div>
       <p class="history-result">${firstLine}${topLine ? `<br>${topLine}` : ''}</p>
     </article>`;
+}
+
+function exportRoundImage() {
+  const st = app.state;
+  if (!st) return;
+  const r = st.round;
+  const guesses = r.guesses || [];
+  const W = 1080;
+  const PAD = 64;
+  const ROW_H = 168;
+  const HEAD = 300;
+  const H = HEAD + Math.max(1, guesses.length) * ROW_H + 120;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const paper = archiveColor('--c-paper', '#f7efeb');
+  const ink = archiveColor('--c-ink', '#3b2c27');
+  const inkSoft = archiveColor('--c-inkSoft', '#6a5d58');
+  const accent = archiveColor('--c-accent', '#8a5b50');
+  const line = archiveColor('--c-line', '#ddd4d0');
+  const colors = {
+    absent: archiveColor('--c-absent', '#8a8a80'),
+    present: archiveColor('--c-present', '#b08a3e'),
+    correct: archiveColor('--c-correct', '#3f7a5e'),
+  };
+
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, W, 12);
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = ink;
+  ctx.font = '600 52px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText('诗光与你 · 本局落笔', PAD, 68);
+  ctx.fillStyle = inkSoft;
+  ctx.font = '22px "PingFang SC", "Microsoft YaHei", sans-serif';
+  const meta = [`第 ${r.number} 局`, r.length === 5 ? '五言' : '七言'];
+  if (!st.practice && r.setterName) meta.push(`出题：${r.setterName}`);
+  ctx.fillText(meta.join(' · '), PAD, 140);
+
+  let y = 196;
+  if (r.answer) {
+    ctx.fillStyle = ink;
+    ctx.font = '600 34px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(r.answer.upper, PAD, y);
+    ctx.fillText(r.answer.lower, PAD, y + 44);
+    y += 120;
+  }
+
+  const drawLine = (text, marks, top) => {
+    let x = PAD;
+    [...text].forEach((ch, i) => {
+      ctx.fillStyle = colors[marks?.[i] || 'absent'] || colors.absent;
+      ctx.font = '600 34px "Noto Serif SC", "Songti SC", serif';
+      ctx.fillText(ch, x, top);
+      x += 40;
+    });
+  };
+
+  for (const g of guesses) {
+    ctx.fillStyle = accent;
+    ctx.font = '600 24px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(g.playerName, PAD, y);
+    drawLine(g.upper, g.marksUpper, y + 40);
+    drawLine(g.lower, g.marksLower, y + 84);
+    y += ROW_H;
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PAD, y - 20);
+    ctx.lineTo(W - PAD, y - 20);
+    ctx.stroke();
+  }
+  if (!guesses.length) {
+    ctx.fillStyle = inkSoft;
+    ctx.font = '26px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('这一局没有人落笔。', PAD, y);
+  }
+
+  ctx.fillStyle = inkSoft;
+  ctx.font = '18px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.fillText('诗光与你 · 同席成诗', PAD, H - 52);
+
+  canvas.toBlob(blob => {
+    if (!blob) {
+      toast('图片生成失败，再试一次。', 'error');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `诗光与你-第${r.number}局-落笔-${app.roomCode || 'room'}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast('本局落笔已导出。');
+  }, 'image/png');
 }
 
 function openArchive() {

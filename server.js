@@ -233,7 +233,7 @@ function loadLineText() {
 }
 
 /** Scan the fixed-width tables: no gzip, no per-pair string allocation. */
-function scanFinder(search, length, clues, offset, limit) {
+function scanFinder(search, length, clues, offset, limit, early = false) {
   const matches = [];
   let total = 0;
   const width = length * 2;
@@ -262,6 +262,7 @@ function scanFinder(search, length, clues, offset, limit) {
         const flat = units.subarray(base, base + width);
         const text = String.fromCharCode.apply(null, flat);
         matches.push({ upper: text.slice(0, length), lower: text.slice(length) });
+        if (early && matches.length >= limit) return { total, matches };
       }
     }
   }
@@ -809,6 +810,12 @@ export async function createGameServer(options = {}) {
     const fresh = pick => !used.has(coupletKey(pick.upper, pick.lower))
       && !already.has(coupletKey(pick.upper, pick.lower));
 
+    const positions = new Map();
+    [...answerText].forEach((ch, i) => {
+      if (!positions.has(ch)) positions.set(ch, []);
+      positions.get(ch).push(i + 1);
+    });
+
     let mode;
     if (revealed.length <= 3) {
       const roll = Math.random();
@@ -817,78 +824,107 @@ export async function createGameServer(options = {}) {
       mode = Math.random() < 0.6 ? 'fourNoNewMisplaced' : 'threeOneCorrect';
     }
 
-    const match = (pick, relax = 0) => {
-      if (!fresh(pick)) return false;
+    const stats = pick => {
       const text = `${pick.upper}${pick.lower}`;
       const chars = new Set(text);
       let included = 0;
       for (const ch of revealedSet) if (chars.has(ch)) included += 1;
       const news = [...chars].filter(ch => answerChars.has(ch) && !revealedSet.has(ch)).length;
-      const answerHits = [...chars].filter(ch => answerChars.has(ch)).length;
       let correct = 0;
       for (let i = 0; i < text.length && i < answerText.length; i += 1) {
         if (text[i] === answerText[i]) correct += 1;
       }
-      const maxNew = relax >= 1 ? 1 : 0;
-      const need = relax >= 3 ? Math.min(revealed.length, 2) : revealed.length;
-      // 一个已猜出的字都没有时，至少要让诗灵有一笔沾到谜底，别全无字对。
+      return { included, news, correct, text };
+    };
+
+    const accept = (pick, relax = 0) => {
+      if (!fresh(pick)) return false;
+      const { included, news, correct } = stats(pick);
       const emptySeed = revealed.length === 0;
+      if (emptySeed) {
+        if (mode === 'oneNew') return news === 1;
+        if (mode === 'allNoNewOneCorrect') return news === 1 && correct >= 1;
+        return news === 1 && (relax >= 1 ? true : correct === 0);
+      }
       switch (mode) {
         case 'allNoNewMisplaced':
-          if (emptySeed) return answerHits >= 1 && (relax >= 2 ? answerHits >= 1 : answerHits === 1) && correct === 0;
-          return included >= need && (relax >= 2 || included === revealed.length)
-            && news <= maxNew && (relax >= 1 || correct === 0);
+          return included >= (relax >= 2 ? Math.min(2, revealed.length) : revealed.length)
+            && news <= (relax >= 1 ? 1 : 0) && (relax >= 1 || correct === 0);
         case 'oneNew':
-          if (emptySeed) return answerHits === 1;
-          return included >= need && news === 1;
+          return included >= (relax >= 2 ? Math.min(2, revealed.length) : revealed.length)
+            && news <= (relax >= 1 ? 2 : 1) && news >= 1;
         case 'allNoNewOneCorrect':
-          if (emptySeed) return correct === 1;
-          return included >= need && news <= maxNew
-            && (relax >= 2 ? correct >= 0 : correct === 1);
+          return included >= (relax >= 2 ? Math.min(2, revealed.length) : revealed.length)
+            && news <= (relax >= 1 ? 1 : 0) && correct >= 1;
         case 'fourNoNewMisplaced':
-          return included >= Math.min(4, revealed.length) && (relax >= 2 || included === 4)
-            && news <= maxNew && (relax >= 1 || correct === 0);
+          return included >= (relax >= 2 ? Math.min(3, revealed.length) : Math.min(4, revealed.length))
+            && news <= (relax >= 1 ? 1 : 0) && (relax >= 1 || correct === 0);
         case 'threeOneCorrect':
-          return included >= Math.min(3, revealed.length) && correct >= 1;
+          return included >= (relax >= 2 ? Math.min(2, revealed.length) : Math.min(3, revealed.length))
+            && correct >= 1;
         default:
           return false;
       }
     };
 
     const search = coupletSearch;
-    if (search.fixed && search.fixed[n] && search.counts?.[n]) {
-      const totalRecords = search.counts[n];
-      for (let relax = 0; relax <= 3; relax += 1) {
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-          const ch = revealed.length ? revealed[crypto.randomInt(revealed.length)] : null;
-          const clueList = ch ? [{ char: ch, pos: 0 }] : [];
-          const offset = crypto.randomInt(totalRecords);
-          const pool = scanFinder(search, n, clueList, offset, 150).matches;
-          const hit = pool.find(pick => match(pick, relax));
-          if (hit) return hit;
+    const canScan = search.fixed && search.fixed[n] && search.counts?.[n];
+
+    // 用「所有已猜出的字」当线索一次扫出候选，避免随机窗口里几乎碰不到。
+    const scanBy = (clueChars, limit = 300) => {
+      const clueList = clueChars.map(ch => ({ char: ch, pos: 0 }));
+      return scanFinder(search, n, clueList, 0, limit, true).matches;
+    };
+
+    if (canScan) {
+      const seedChar = revealed.length ? null : [...answerChars][crypto.randomInt(answerChars.size)];
+      const poolChars = revealed.length ? revealed : [seedChar];
+      for (let relax = 0; relax <= 2; relax += 1) {
+        const clueChars = revealClueChars(poolChars, mode, relax, positions);
+        if (!clueChars.length) continue;
+        const clueList = clueChars.map(ch => ({ char: ch, pos: 0 }));
+        // 需要「某字位置正确」的档位，再加一条精确定位线索。
+        const positional = positionalClue(mode, revealed, positions, relax, seedChar);
+        if (positional && !clueList.some(c => c.char === positional.char && c.pos === positional.pos)) {
+          clueList.push(positional);
         }
+        const pool = scanFinder(search, n, clueList, 0, 400, true).matches;
+        const hit = pool.find(pick => accept(pick, relax));
+        if (hit) return hit;
       }
     }
 
     const fallback = couplets.filter(c => c.upper.length === n && fresh(c));
-    const relaxed = fallback.find(pick => match(pick, 3));
+    const relaxed = fallback.find(pick => accept(pick, 2));
     if (relaxed) return relaxed;
 
-    // 最后的兜底也必须带上已猜出的字：宁可多揭几个新字，也不能整联全错。
-    if (revealed.length && search.fixed && search.fixed[n] && search.counts?.[n]) {
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        const offset = crypto.randomInt(search.counts[n]);
-        const pool = scanFinder(search, n, [{ char: revealed[0], pos: 0 }], offset, 200).matches;
-        const hit = pool.find(pick => {
-          const text = `${pick.upper}${pick.lower}`;
-          return revealed.every(ch => text.includes(ch)) && fresh(pick);
-        });
-        if (hit) return hit;
-      }
+    // 兜底也必须带上已猜出的字，宁可多揭几个新字也不能整联全错。
+    if (canScan && revealed.length) {
+      const pool = scanBy(revealed, 500);
+      const hit = pool.find(pick => fresh(pick));
+      if (hit) return hit;
     }
     return fallback.length ? fallback[crypto.randomInt(fallback.length)] : null;
   }
 
+  function revealClueChars(poolChars, mode, relax, positions) {
+    if (!poolChars.length) return [];
+    if (mode === 'fourNoNewMisplaced') return poolChars.slice(0, 4);
+    if (mode === 'threeOneCorrect') return poolChars.slice(0, 3);
+    if (relax >= 2) return poolChars.slice(0, 2);
+    return poolChars;
+  }
+
+  function positionalClue(mode, revealed, positions, relax, seedChar) {
+    if (relax >= 1) return null;
+    if (mode !== 'allNoNewOneCorrect' && mode !== 'threeOneCorrect') return null;
+    const pool = revealed.length ? revealed : (seedChar ? [seedChar] : []);
+    for (const ch of pool) {
+      const list = positions.get(ch);
+      if (list && list.length) return { char: ch, pos: list[0] };
+    }
+    return null;
+  }
   function botGuess(room) {
     const bot = room.players.get(BOT_ID);
     if (!bot || room.round.status !== 'playing') return;
