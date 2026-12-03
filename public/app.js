@@ -943,6 +943,9 @@ function playingMarkup() {
       ${finished ? finishedPanelMarkup() : ''}
       ${boardLegendMarkup()}
       <div class="board" id="board">${rows}</div>
+      <div class="round-export">
+        <button type="button" class="btn quiet" data-action="export-round">导出本局</button>
+      </div>
       ${footer}
     </div>`;
 }
