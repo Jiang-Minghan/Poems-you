@@ -763,15 +763,21 @@ html[data-theme="dark"] .grain { mix-blend-mode: screen; opacity: calc(var(--c-n
 .players-list { display: flex; flex-direction: column; gap: 1px; }
 
 .player {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: 10px;
   padding: 7px 7px;
   border-radius: 10px;
   transition: background 180ms ease;
 }
-.player-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; justify-self: end; }
+.player-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
 .player:hover { background: color-mix(in srgb, var(--c-paper2) 76%, transparent); }
 .player.is-me { background: color-mix(in srgb, var(--c-accent) 6%, transparent); }
 .player.is-offline { opacity: 0.62; }
@@ -808,7 +814,7 @@ html[data-theme="dark"] .grain { mix-blend-mode: screen; opacity: calc(var(--c-n
 }
 .avatar .presence.online { background: var(--c-correct); }
 
-.player-main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.player-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .player-name {
   display: flex;
   align-items: center;

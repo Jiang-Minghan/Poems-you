@@ -694,7 +694,7 @@ function renderPlayers() {
           </span>
           <span class="player-sub">${sub}</span>
         </span>
-        ${action ? `<span class="player-actions">${action}</span>` : ''}
+        ${action ? `<span class="player-actions" style="display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;margin-left:auto;">${action}</span>` : ''}
       </div>`;
   }).join('');
 }
@@ -1865,15 +1865,12 @@ function archiveRoundMarkup(h) {
   const headMeta = practice ? lenLabel : `${lenLabel} · 出题：${esc(h.setterName || '未知')}`;
   const topChars = Array.from(h.topGuesserChars || '').join(' ');
   const otherChars = Array.from(h.otherGuessedChars || '').join(' ');
-  const charsText = topChars
-    ? `，共猜出字：${esc(topChars)}${otherChars ? `（${esc(otherChars)}）` : ''}`
+  const topLine = h.topGuesserName
+    ? `猜字最多：${esc(h.topGuesserName)}，共猜出字：${esc(topChars)}${otherChars ? `（${esc(otherChars)}）` : ''}`
     : '';
-  const tail = `猜中前共 ${h.guessesBeforeWinner ?? 0} 次`
-    + (h.topGuesserName ? `，猜字最多：${esc(h.topGuesserName)}` : '')
-    + charsText;
-  const result = h.winnerName
-    ? `最快猜中：${esc(h.winnerName)} · ${h.winnerGuessCount} 次，${tail}`
-    : `最快猜中：无人猜中，${tail}`;
+  const firstLine = h.winnerName
+    ? `最快猜中：${esc(h.winnerName)} · ${h.winnerGuessCount} 次， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`
+    : `最快猜中：无人猜中， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`;
   return `
     <article class="history-round">
       <div class="history-round-head">
@@ -1884,7 +1881,7 @@ function archiveRoundMarkup(h) {
         <p>${esc(h.answer.upper)}</p>
         <p>${esc(h.answer.lower)}</p>
       </div>
-      <p class="history-result">${result}</p>
+      <p class="history-result">${firstLine}${topLine ? `<br>${topLine}` : ''}</p>
     </article>`;
 }
 
@@ -1973,22 +1970,29 @@ function drawArchiveCanvas(pageRounds, pageIndex = 1, pageCount = 1) {
     ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif';
     const topChars = Array.from(h.topGuesserChars || '').join(' ');
     const otherChars = Array.from(h.otherGuessedChars || '').join(' ');
-    const charsText = topChars
-      ? `，共猜出字：${topChars}${otherChars ? `（${otherChars}）` : ''}`
+    const topLine = h.topGuesserName
+      ? `猜字最多：${h.topGuesserName}，共猜出字：${topChars}${otherChars ? `（${otherChars}）` : ''}`
       : '';
-    const tail = `猜中前共 ${h.guessesBeforeWinner ?? 0} 次`
-      + (h.topGuesserName ? `，猜字最多：${h.topGuesserName}` : '')
-      + charsText;
-    const summary = h.winnerName
-      ? `最快猜中：${h.winnerName} · ${h.winnerGuessCount} 次，${tail}`
-      : `最快猜中：无人猜中，${tail}`;
-    ctx.fillText(summary.slice(0, 40), PAD, y);
-    y += 34;
-    if (summary.length > 40) {
-      ctx.fillText(`${summary.slice(40, 80)}${summary.length > 80 ? '…' : ''}`, PAD, y);
-      y += 32;
+    const firstLine = h.winnerName
+      ? `最快猜中：${h.winnerName} · ${h.winnerGuessCount} 次， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`
+      : `最快猜中：无人猜中， 猜中前共 ${h.guessesBeforeWinner ?? 0} / ${h.totalGuesses ?? 0}次，`;
+    ctx.fillStyle = h.winnerName ? accent : inkSoft;
+    ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(firstLine.slice(0, 40), PAD, y);
+    if (firstLine.length > 40) {
+      ctx.fillText(`${firstLine.slice(40, 80)}${firstLine.length > 80 ? '…' : ''}`, PAD, y + 34);
+      y += 34;
     }
-    y += 26;
+    y += 34;
+    if (topLine) {
+      ctx.fillText(topLine.slice(0, 40), PAD, y);
+      y += 34;
+      if (topLine.length > 40) {
+        ctx.fillText(`${topLine.slice(40, 80)}${topLine.length > 80 ? '…' : ''}`, PAD, y);
+        y += 34;
+      }
+    }
+    y += 20;
     ctx.strokeStyle = line;
     ctx.lineWidth = 1;
     ctx.beginPath();

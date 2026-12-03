@@ -822,19 +822,25 @@ export async function createGameServer(options = {}) {
       let included = 0;
       for (const ch of revealedSet) if (chars.has(ch)) included += 1;
       const news = [...chars].filter(ch => answerChars.has(ch) && !revealedSet.has(ch)).length;
+      const answerHits = [...chars].filter(ch => answerChars.has(ch)).length;
       let correct = 0;
       for (let i = 0; i < text.length && i < answerText.length; i += 1) {
         if (text[i] === answerText[i]) correct += 1;
       }
       const maxNew = relax >= 1 ? 1 : 0;
       const need = relax >= 3 ? Math.min(revealed.length, 2) : revealed.length;
+      // 一个已猜出的字都没有时，至少要让诗灵有一笔沾到谜底，别全无字对。
+      const emptySeed = revealed.length === 0;
       switch (mode) {
         case 'allNoNewMisplaced':
+          if (emptySeed) return answerHits >= 1 && (relax >= 2 ? answerHits >= 1 : answerHits === 1) && correct === 0;
           return included >= need && (relax >= 2 || included === revealed.length)
             && news <= maxNew && (relax >= 1 || correct === 0);
         case 'oneNew':
+          if (emptySeed) return answerHits === 1;
           return included >= need && news === 1;
         case 'allNoNewOneCorrect':
+          if (emptySeed) return correct === 1;
           return included >= need && news <= maxNew
             && (relax >= 2 ? correct >= 0 : correct === 1);
         case 'fourNoNewMisplaced':
