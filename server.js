@@ -1048,26 +1048,24 @@ export async function createGameServer(options = {}) {
       if (guess.correct || guess.playerId === BOT_ID) continue;
       let entry = perPlayer.get(guess.playerId);
       if (!entry) {
-        entry = { id: guess.playerId, name: guess.playerName, chars: [], seen: new Set(), maxAt: null };
+        entry = { id: guess.playerId, name: guess.playerName, chars: [], maxAt: null };
         perPlayer.set(guess.playerId, entry);
       }
-      (guess.marksUpper || []).forEach((mark, i) => {
-        const ch = guess.upper[i];
-        if (mark === 'absent' || !ch || entry.seen.has(ch)) return;
-        entry.seen.add(ch);
+      const claim = (ch, at) => {
+        if (!ch || globalSeen.has(ch)) return;
+        globalSeen.add(ch);
+        globalOrder.push(ch);
         entry.chars.push(ch);
-        entry.maxAt = guess.at;
-        if (!globalSeen.has(ch)) { globalSeen.add(ch); globalOrder.push(ch); }
+        entry.maxAt = at;
+      };
+      (guess.marksUpper || []).forEach((mark, i) => {
+        if (mark !== 'absent') claim(guess.upper[i], guess.at);
       });
       (guess.marksLower || []).forEach((mark, i) => {
-        const ch = guess.lower[i];
-        if (mark === 'absent' || !ch || entry.seen.has(ch)) return;
-        entry.seen.add(ch);
-        entry.chars.push(ch);
-        entry.maxAt = guess.at;
-        if (!globalSeen.has(ch)) { globalSeen.add(ch); globalOrder.push(ch); }
+        if (mark !== 'absent') claim(guess.lower[i], guess.at);
       });
     }
+
     let topGuesser = null;
     for (const entry of perPlayer.values()) {
       if (!topGuesser) { topGuesser = entry; continue; }
