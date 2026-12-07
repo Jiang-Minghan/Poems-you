@@ -300,11 +300,8 @@ function saveImage() {
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#3b2c27';
   ctx.font = '600 42px "Noto Serif SC", "Songti SC", serif';
-  ctx.fillText('诗之毫厘 · 合诗', PAD, 56);
-  ctx.fillStyle = '#6a5d58';
-  ctx.font = '22px system-ui, "PingFang SC", sans-serif';
-  ctx.fillText(`房间 ${st.code} · ${st.players.length} 人`, PAD, 118);
-  let y = 176;
+  ctx.fillText('诗之毫厘', PAD, 56);
+  let y = 132;
   ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
   for (const line of lines) {
     const idx = line.indexOf('：');
