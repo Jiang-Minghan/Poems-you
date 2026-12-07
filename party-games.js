@@ -194,6 +194,7 @@ function haoliState(room, viewer) {
     previousText: previous && currentId === viewer.id ? previous.text : null,
     mySentences: room.turns.filter(t => t.playerId === viewer.id).map(t => t.text),
     sentences: finished ? sentences : [],
+    chain: finished ? room.turns.map(turn => ({ name: turn.name, text: turn.text })) : [],
     serverNow: now(),
   };
 }

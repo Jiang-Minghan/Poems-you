@@ -266,7 +266,7 @@ function renderDone(st) {
     <section class="card">
       <h1>合诗已成</h1>
             <ul class="poem">
-        ${st.sentences.map(entry => entry.sentences.map(text => `<li><b>${esc(entry.name)}</b>：${esc(text)}</li>`).join('')).join('')}
+        ${st.chain.map(item => `<li><b>${esc(item.name)}</b>：${esc(item.text)}</li>`).join('')}
       </ul>
       <div class="row">
         ${isHost ? `<button class="primary" id="again">再来一局</button>` : ''}
@@ -281,10 +281,7 @@ function renderDone(st) {
 
 function saveImage() {
   const st = app.state;
-  const lines = [];
-  for (const entry of st.sentences) {
-    for (const text of entry.sentences) lines.push(`${entry.name}：${text}`);
-  }
+  const lines = st.chain.map(item => `${item.name}：${item.text}`);
   const W = 900;
   const PAD = 56;
   const lineH = 40;
