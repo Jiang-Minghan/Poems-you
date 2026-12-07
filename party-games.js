@@ -143,11 +143,17 @@ function publicPlayer(room, player) {
  * 诗之毫厘
  * ------------------------------------------------------------------ */
 
+const HAOLI_RHYMES = ['a', 'o', 'e', 'i/ü', 'u', 'ai', 'ei/ui', 'ao', 'ou/iu', 'ie/üe', 'an', 'en', 'in/un', 'ang', 'ing', 'eng/ong'];
+
 const HAOLI_THEMES = [
   '春夜', '秋江', '离别', '归乡', '山寺', '孤舟', '明月', '旧友',
   '长安', '江南', '边塞', '雨夜', '登高', '落花', '酒席', '灯下',
   '早春', '晚秋', '雪后', '海边', '故园', '远方', '少年', '白头',
 ];
+
+function haoliRhyme() {
+  return HAOLI_RHYMES[crypto.randomInt(HAOLI_RHYMES.length)];
+}
 
 function haoliInspirations() {
   const pool = HAOLI_THEMES.slice();
@@ -191,6 +197,8 @@ function haoliState(room, viewer) {
     total,
     currentPlayerId: currentId,
     isMyTurn: currentId === viewer.id,
+    rhyme: room.rhyme || null,
+    needRhyme: currentId === viewer.id && room.turns.length % 2 === 1,
     previousText: previous && currentId === viewer.id ? previous.text : null,
     mySentences: room.turns.filter(t => t.playerId === viewer.id).map(t => t.text),
     sentences: finished ? sentences : [],
@@ -300,6 +308,7 @@ async function handleHaoli(req, res, url, parts) {
     room.order = activePlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
     room.phase = 'writing';
     room.inspirations = haoliInspirations();
+    room.rhyme = haoliRhyme();
     room.turns = [];
     room.turn = 0;
     room.turnPos = 0;
