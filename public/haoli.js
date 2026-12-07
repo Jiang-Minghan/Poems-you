@@ -1,4 +1,4 @@
-const RULES = "<h3>怎么玩</h3><p>席主开席，朋友凭邀请码入席；席主开始后本轮玩家固定，顺序按入席先后。</p><p>第一人拿到主题写一句；之后每人只看得见紧挨着自己的上一句。</p><p>每句不超过 12 个字，可以用逗号。</p><p>每人写满 3 句后结束，展示合诗；席主顺延给下一位，也可随时结束。</p>";
+const RULES = "<h3>怎么玩</h3><p>席主开席，朋友凭邀请码入席；席主开始后本轮玩家固定，顺序按入席先后。</p><p>系统会给第一个写诗的人三条灵感提示，用不用都行；之后每人只看得见紧挨着自己的上一句。</p><p>每句不超过 12 个字，可以用逗号。</p><p>每人写满 3 句后结束，展示合诗；席主顺延给下一位，也可随时结束。</p>";
 
 const app = {
   token: '',
@@ -225,7 +225,7 @@ function renderWriting(st) {
     <section class="card">
       <h1>第 ${Math.floor(st.turn / st.players.length) + 1} 句</h1>
       <p class="status">席间：${st.players.map(p => p.name).join('、')}</p>
-            ${st.theme ? `<div class="theme">${esc(st.theme)}</div>` : ''}
+            ${st.inspirations ? `<div class="theme">灵感：${st.inspirations.map(x => esc(x)).join(' · ')}</div>` : ''}
       ${st.previousText ? `<label>上一句</label><div class="prev">${esc(st.previousText)}</div>` : ''}
       ${st.isMyTurn ? `
         <label for="line">你的这一句</label>
@@ -303,7 +303,7 @@ function saveImage() {
   ctx.fillText('诗之毫厘 · 合诗', PAD, 56);
   ctx.fillStyle = '#6a5d58';
   ctx.font = '22px system-ui, "PingFang SC", sans-serif';
-  ctx.fillText(`主题：${st.theme || ''}`, PAD, 118);
+  ctx.fillText(`房间 ${st.code} · ${st.players.length} 人`, PAD, 118);
   let y = 176;
   ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
   for (const line of lines) {

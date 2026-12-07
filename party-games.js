@@ -149,8 +149,13 @@ const HAOLI_THEMES = [
   '早春', '晚秋', '雪后', '海边', '故园', '远方', '少年', '白头',
 ];
 
-function haoliTheme() {
-  return HAOLI_THEMES[crypto.randomInt(HAOLI_THEMES.length)];
+function haoliInspirations() {
+  const pool = HAOLI_THEMES.slice();
+  const picked = [];
+  while (picked.length < 3 && pool.length) {
+    picked.push(pool.splice(crypto.randomInt(pool.length), 1)[0]);
+  }
+  return picked;
 }
 
 function haoliState(room, viewer) {
@@ -163,7 +168,7 @@ function haoliState(room, viewer) {
   const finished = room.phase === 'done';
   const currentId = finished ? null : (current ? current.id : null);
   const previous = room.turns.length ? room.turns[room.turns.length - 1] : null;
-  const showTheme = finished || viewerIndex === 0;
+  const showInspirations = !finished && viewerIndex === 0;
   const sentences = rosterIds.map(id => {
     const player = room.players.find(p => p.id === id);
     const own = room.turns.filter(t => t.playerId === id).map(t => t.text);
@@ -175,7 +180,7 @@ function haoliState(room, viewer) {
     hostId: room.hostId,
     hostName: (room.players.find(p => p.id === room.hostId) || {}).name || '',
     phase: room.phase,
-    theme: showTheme ? room.theme : null,
+    inspirations: showInspirations ? room.inspirations : null,
     isFirst: viewerIndex === 0,
     players: rosterIds
       .map(id => room.players.find(p => p.id === id))
@@ -293,7 +298,7 @@ async function handleHaoli(req, res, url, parts) {
     if (activePlayers.length < 2) throw new GameError(400, 'too_few', '至少两个人才能开席。');
     room.order = activePlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
     room.phase = 'writing';
-    room.theme = haoliTheme();
+    room.inspirations = haoliInspirations();
     room.turns = [];
     room.turn = 0;
     room.turnPos = 0;
