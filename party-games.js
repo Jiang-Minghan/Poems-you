@@ -236,6 +236,15 @@ async function handleHaoli(req, res, url, parts) {
     return sendJson(res, 200, { state: haoliState(room, player), you: { id: player.id, name: player.name } });
   }
 
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'peek' && method === 'GET') {
+    const room = requireRoom(haoliRooms, rest[1]);
+    return sendJson(res, 200, {
+      code: room.code,
+      phase: room.phase,
+      players: room.players.map(p => ({ name: p.name, isHost: p.id === room.hostId })),
+    });
+  }
+
   if (rest.length === 2 && rest[0] === 'rooms' && method === 'GET') {
     const room = requireRoom(haoliRooms, rest[1]);
     const player = requirePlayer(room, url.searchParams.get('token') || '');
@@ -485,6 +494,15 @@ async function handleMaifu(req, res, url, parts) {
     room.players.push(player);
     room.updatedAt = now();
     return sendJson(res, 200, { state: maifuState(room, player), you: { id: player.id, name: player.name } });
+  }
+
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'peek' && method === 'GET') {
+    const room = requireRoom(maifuRooms, rest[1]);
+    return sendJson(res, 200, {
+      code: room.code,
+      phase: room.phase,
+      players: room.players.map(p => ({ name: p.name, isHost: p.id === room.hostId })),
+    });
   }
 
   if (rest.length === 2 && rest[0] === 'rooms' && method === 'GET') {

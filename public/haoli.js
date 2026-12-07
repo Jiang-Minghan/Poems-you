@@ -63,14 +63,14 @@ function renderHome() {
       </div>
       <label for="code">邀请码</label>
       <input id="code" type="text" maxlength="6" placeholder="四位邀请码" value="${esc(new URLSearchParams(location.search).get('room') || '')}">
-      <div class="row">
-        <button id="join">入席</button>
-      </div>
-      <div class="row"><button class="quiet" id="how">怎么玩</button></div>
+      <div class="roster" id="roster"></div>
+      <div class="row"><button id="join">入席</button><button class="quiet" id="how">怎么玩</button></div>
       <p class="error" id="error">${esc(app.error)}</p>
     </section>`;
   $('#create').addEventListener('click', createRoom);
   $('#how')?.addEventListener('click', openRules);
+  $('#code').addEventListener('input', event => previewRoom(event.target.value));
+  previewRoom($('#code').value);
   $('#join').addEventListener('click', () => join($('#code').value));
   $('#code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('#code').value); });
 }
@@ -312,6 +312,19 @@ function saveImage() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1200);
   }, 'image/png');
+}
+
+async function previewRoom(raw) {
+  const el = $('#roster');
+  if (!el) return;
+  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  if (code.length < 4) { el.textContent = ''; return; }
+  try {
+    const data = await api('/api/haoli/rooms/' + encodeURIComponent(code) + '/peek');
+    el.textContent = data.players.length ? '席间：' + data.players.map(p => p.name).join('、') : '';
+  } catch {
+    el.textContent = '';
+  }
 }
 
 function openRules() {
