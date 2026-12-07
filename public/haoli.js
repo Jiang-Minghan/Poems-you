@@ -9,6 +9,7 @@ const app = {
   timer: null,
   error: '',
   busy: false,
+  draft: '',
 };
 
 const $ = sel => document.querySelector(sel);
@@ -45,10 +46,7 @@ function boot() {
   app.token = load('sg.haoli.token') || newToken();
   store('sg.haoli.token', app.token);
   app.name = load('sg.haoli.name') || load('sg.name') || '';
-  const params = new URLSearchParams(location.search);
-  const code = (params.get('room') || '').toUpperCase();
-  if (code) join(code);
-  else renderHome();
+  renderHome();
 }
 
 function renderHome() {
@@ -132,6 +130,7 @@ function enter(data, code) {
 
 async function refresh() {
   if (!app.code) return;
+  if (document.activeElement?.id === 'line') return;
   try {
     const data = await api(`/api/haoli/rooms/${encodeURIComponent(app.code)}?token=${encodeURIComponent(app.token)}`);
     app.state = data.state;
@@ -186,13 +185,12 @@ function renderLobby(st) {
       <div class="row">
         ${isHost ? `<button class="primary" id="start" ${st.players.length < 2 ? 'disabled' : ''}>开始游戏</button>` : ''}
         <button class="quiet" id="copy">复制邀请</button><button class="quiet" id="leave">离席</button>
-        <button class="quiet" id="refresh">刷新</button>
+        
       </div>
       <p class="error" id="error">${esc(app.error)}</p>
     </section>`;
   $('#start')?.addEventListener('click', () => act('start'));
   $('#copy')?.addEventListener('click', copyInvite);
-  $('#refresh')?.addEventListener('click', refresh);
 }
 
 async function leaveGame() {
@@ -231,7 +229,7 @@ function renderWriting(st) {
       ${st.previousText ? `<label>上一句</label><div class="prev">${esc(st.previousText)}</div>` : ''}
       ${st.isMyTurn ? `
         <label for="line">你的这一句</label>
-        <input id="line" type="text" maxlength="24" placeholder="写一句">
+        <input id="line" type="text" maxlength="24" placeholder="写一句" value="${esc(app.draft)}">
         <div class="row"><button class="primary" id="submit">落笔</button></div>
       ` : `<p class="status">轮到 <b>${esc(current?.name || '')}</b> 写第 ${st.turn + 1} 句。</p>`}
       <p class="error" id="error">${esc(app.error)}</p>
@@ -243,6 +241,7 @@ function renderWriting(st) {
     </section>`;
   $('#submit')?.addEventListener('click', submitLine);
   $('#line')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitLine(); });
+  $('#line')?.addEventListener('input', e => { app.draft = e.target.value; });
   $('#copy')?.addEventListener('click', copyInvite);
   $('#end')?.addEventListener('click', () => {
     if (confirm('现在就结束本局吗？')) act('end');
@@ -258,6 +257,7 @@ function submitLine() {
     return;
   }
   act('write', { text: value });
+  app.draft = '';
 }
 
 function renderDone(st) {

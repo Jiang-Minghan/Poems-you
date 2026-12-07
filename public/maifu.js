@@ -9,6 +9,7 @@ const app = {
   timer: null,
   error: '',
   busy: false,
+  draft: '',
 };
 
 const $ = sel => document.querySelector(sel);
@@ -45,10 +46,7 @@ function boot() {
   app.token = load('sg.maifu.token') || newToken();
   store('sg.maifu.token', app.token);
   app.name = load('sg.maifu.name') || load('sg.name') || '';
-  const params = new URLSearchParams(location.search);
-  const code = (params.get('room') || '').toUpperCase();
-  if (code) join(code);
-  else renderHome();
+  renderHome();
 }
 
 function renderHome() {
@@ -125,6 +123,7 @@ function enter(data, code) {
 
 async function refresh() {
   if (!app.code) return;
+  if (document.activeElement?.id === 'line') return;
   try {
     const data = await api(`/api/maifu/rooms/${encodeURIComponent(app.code)}?token=${encodeURIComponent(app.token)}`);
     app.state = data.state;
@@ -188,13 +187,12 @@ function renderLobby(st) {
       <div class="row">
         ${isHost ? `<button class="primary" id="start" ${st.players.length < 3 ? 'disabled' : ''}>开始游戏</button>` : ''}
         <button class="quiet" id="copy">复制邀请</button><button class="quiet" id="leave">离席</button>
-        <button class="quiet" id="refresh">刷新</button>
+        
       </div>
       <p class="error" id="error">${esc(app.error)}</p>
     </section>`;
   $('#start')?.addEventListener('click', () => act('start'));
   $('#copy')?.addEventListener('click', copyInvite);
-  $('#refresh')?.addEventListener('click', refresh);
 }
 
 async function leaveGame() {
@@ -240,7 +238,7 @@ function renderWriting(st) {
       ${st.hasWritten
         ? `<p class="status">这一轮你已写好${st.waitingFor.length ? `，等 ${esc(st.waitingFor.join('、'))}` : ''}。</p>`
         : `<label for="line">写一句</label>
-           <input id="line" type="text" maxlength="24" placeholder="写一句">
+           <input id="line" type="text" maxlength="24" placeholder="写一句" value="${esc(app.draft)}">
            <div class="row"><button class="primary" id="submit">落笔</button></div>`}
       ${me?.sentences?.length ? `<h2>你写过的句子</h2><ol class="lines">${me.sentences.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
       <h2>大家的句子</h2>
@@ -254,6 +252,7 @@ function renderWriting(st) {
     </section>`;
   $('#submit')?.addEventListener('click', submitLine);
   $('#line')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitLine(); });
+  $('#line')?.addEventListener('input', e => { app.draft = e.target.value; });
   $('#copy')?.addEventListener('click', copyInvite);
   $('#end')?.addEventListener('click', () => {
     if (confirm('结束游戏并生成复盘吗？')) act('end');
@@ -269,6 +268,7 @@ function submitLine() {
     return;
   }
   act('write', { text: value });
+  app.draft = '';
 }
 
 function renderVoting(st) {
