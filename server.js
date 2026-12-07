@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { handlePartyGames } from './party-games.js';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import os from 'node:os';
@@ -1703,6 +1704,7 @@ export async function createGameServer(options = {}) {
 
     try {
       if (url.pathname.startsWith('/api/')) {
+        if (await handlePartyGames(req, res, url)) return;
         await handleApi(req, res, url);
         return;
       }

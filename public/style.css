@@ -2342,3 +2342,7 @@ body.palette-shift .color-veil { animation: veil 820ms ease; }
 
 .round-export { display: flex; justify-content: flex-end; margin-top: 10px; }
 .round-export .btn { min-height: 32px; height: 32px; font-size: 10.5px; }
+
+.more-games { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--c-line); }
+.more-games a { font-size: 11px; color: var(--c-inkSoft); text-decoration: none; letter-spacing: 0.03em; }
+.more-games a:hover { color: var(--c-accent); }

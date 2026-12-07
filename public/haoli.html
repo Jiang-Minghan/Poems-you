@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3e9e3">
+  <title>诗之毫厘 · 诗光与你</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --paper: #f5ece7; --paper2: #efe3dd; --ink: #3b2c27; --soft: #6a5d58;
+      --accent: #8a5b50; --line: #ddd4d0; --ok: #4f7568; --warn: #b08a3e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--paper); color: var(--ink);
+      font-family: "Songti SC", "Noto Serif SC", serif; line-height: 1.7;
+      min-height: 100dvh; padding: 24px 16px 56px;
+    }
+    .wrap { width: min(100%, 760px); margin: 0 auto; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .brand { letter-spacing: 0.14em; font-size: 17px; }
+    .brand small { display: block; font-family: system-ui, sans-serif; font-size: 8px; letter-spacing: 0.28em; color: var(--soft); }
+    a { color: var(--accent); }
+    .card {
+      background: #fbf6f2; border: 1px solid var(--line); border-radius: 14px;
+      padding: clamp(18px, 4vw, 28px); margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(22px, 4vw, 30px); margin: 0 0 6px; letter-spacing: 0.08em; }
+    h2 { font-size: 16px; margin: 0 0 10px; letter-spacing: 0.08em; }
+    p.lede { margin: 0 0 16px; color: var(--soft); font-size: 12.5px; }
+    label { display: block; font-size: 11px; color: var(--soft); margin: 12px 0 4px; letter-spacing: 0.06em; }
+    input[type=text] {
+      width: 100%; height: 44px; padding: 0 12px; font-size: 16px;
+      border: 1px solid var(--line); border-radius: 9px; background: #fff;
+      font-family: inherit; color: inherit;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    button {
+      height: 42px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--line);
+      background: var(--paper2); color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button.quiet { background: transparent; }
+    .code { font-family: system-ui, sans-serif; letter-spacing: 0.3em; font-size: 22px; color: var(--accent); }
+    .players { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
+    .players li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+    .tag { font-size: 9px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 4px; padding: 0 4px; }
+    .status { font-size: 12px; color: var(--soft); margin: 6px 0 0; }
+    .theme { font-size: 20px; color: var(--accent); letter-spacing: 0.2em; margin: 4px 0 10px; }
+    .prev { background: var(--paper2); border-radius: 10px; padding: 10px 12px; font-size: 17px; letter-spacing: 0.1em; }
+    .poem { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; }
+    .poem li { border-left: 2px solid var(--line); padding-left: 10px; font-size: 15px; letter-spacing: 0.06em; }
+    .poem b { color: var(--accent); font-weight: 600; }
+    .hint { font-size: 10.5px; color: var(--soft); margin-top: 8px; }
+    .error { color: #a3493f; font-size: 11px; min-height: 16px; margin-top: 6px; }
+    .foot { text-align: center; color: var(--soft); font-size: 11px; margin-top: 20px; }
+    @media (max-width: 520px) { .row button { flex: 1 1 45%; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">诗之毫厘<small>POEMS &amp; YOU</small></div>
+      <a href="/">回主页</a>
+    </div>
+    <main id="app"></main>
+    <p class="foot">诗光与你 · 同席成诗</p>
+  </div>
+  <script type="module" src="/haoli.js"></script>
+</body>
+</html>
