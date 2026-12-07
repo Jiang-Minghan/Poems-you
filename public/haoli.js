@@ -210,6 +210,7 @@ function renderWriting(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>第 ${Math.floor(st.turn / st.players.length) + 1} 句</h1>
+      <p class="status">席间：${st.players.map(p => p.name).join('、')}</p>
             ${st.theme ? `<div class="theme">${esc(st.theme)}</div>` : ''}
       ${st.previousText ? `<label>上一句</label><div class="prev">${esc(st.previousText)}</div>` : ''}
       ${st.isMyTurn ? `
