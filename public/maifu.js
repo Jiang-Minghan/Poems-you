@@ -187,7 +187,7 @@ function renderLobby(st) {
       <p class="status">已入席 ${st.players.length} 人${isHost && st.players.length < 3 ? '，还需 ' + (3 - st.players.length) + ' 人' : ''}</p>
       <div class="row">
         ${isHost ? `<button class="primary" id="start" ${st.players.length < 3 ? 'disabled' : ''}>开始游戏</button>` : ''}
-        <button class="quiet" id="copy">复制邀请</button>
+        <button class="quiet" id="copy">复制邀请</button><button class="quiet" id="leave">离席</button>
         <button class="quiet" id="refresh">刷新</button>
       </div>
       <p class="error" id="error">${esc(app.error)}</p>
@@ -195,6 +195,22 @@ function renderLobby(st) {
   $('#start')?.addEventListener('click', () => act('start'));
   $('#copy')?.addEventListener('click', copyInvite);
   $('#refresh')?.addEventListener('click', refresh);
+}
+
+async function leaveGame() {
+  if (!confirm('确定离席吗？')) return;
+  try {
+    await api('/api/maifu/rooms/' + encodeURIComponent(app.code) + '/leave', {
+      method: 'POST',
+      body: JSON.stringify({ token: app.token }),
+    });
+  } catch {}
+  clearInterval(app.timer);
+  app.code = '';
+  app.state = null;
+  app.me = null;
+  history.replaceState({}, '', '/maifu.html');
+  renderHome();
 }
 
 function copyInvite() {
@@ -232,7 +248,7 @@ function renderWriting(st) {
       ${resultBanner(st)}
       <p class="error" id="error">${esc(app.error)}</p>
       <div class="row">
-        <button class="quiet" id="copy">复制邀请</button>
+        <button class="quiet" id="copy">复制邀请</button><button class="quiet" id="leave">离席</button>
         ${isHost ? `<button class="quiet" id="end">结束游戏</button>` : ''}
       </div>
     </section>`;
@@ -271,7 +287,7 @@ function renderVoting(st) {
       ${resultBanner(st)}
       <p class="error" id="error">${esc(app.error)}</p>
       <div class="row">
-        <button class="quiet" id="copy">复制邀请</button>
+        <button class="quiet" id="copy">复制邀请</button><button class="quiet" id="leave">离席</button>
         ${isHost ? `<button class="quiet" id="end">结束游戏</button>` : ''}
       </div>
     </section>`;
@@ -307,7 +323,7 @@ function renderDone(st) {
       <div class="row">
         ${isHost ? `<button class="primary" id="again">再来一局</button>` : ''}
         <button id="save">保存图片</button>
-        <button class="quiet" id="copy">复制邀请</button>
+        <button class="quiet" id="copy">复制邀请</button><button class="quiet" id="leave">离席</button>
       </div>
     </section>`;
   $('#again')?.addEventListener('click', () => act('start'));
@@ -383,6 +399,10 @@ function openRules() {
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && app.code) refresh();
+});
+
+document.addEventListener('click', event => {
+  if (event.target?.id === 'leave') leaveGame();
 });
 
 boot();

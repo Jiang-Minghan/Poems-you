@@ -117,6 +117,15 @@ function requirePlayer(room, token) {
   return player;
 }
 
+function nextHost(room) {
+  const rest = room.players.filter(p => p.id !== room.hostId);
+  const pool = room.order && room.order.length ? room.order : rest.map(p => p.id);
+  for (const id of pool) {
+    if (id !== room.hostId && room.players.some(p => p.id === id)) return id;
+  }
+  return rest.length ? rest[0].id : null;
+}
+
 function requireHost(room, player) {
   if (room.hostId !== player.id) throw new GameError(403, 'not_host', '只有席主能做这件事。');
 }
@@ -150,9 +159,10 @@ function haoliState(room, viewer) {
     : room.players.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
   const viewerIndex = rosterIds.indexOf(viewer.id);
   const total = rosterIds.length * 3;
+  const current = room.phase === 'writing' ? haoliCurrent(room) : null;
   const finished = room.phase === 'done';
-  const currentId = finished ? null : room.order[room.turn % room.order.length];
-  const previous = room.turn > 0 ? room.turns[room.turn - 1] : null;
+  const currentId = finished ? null : (current ? current.id : null);
+  const previous = room.turns.length ? room.turns[room.turns.length - 1] : null;
   const showTheme = finished || viewerIndex === 0;
   const sentences = rosterIds.map(id => {
     const player = room.players.find(p => p.id === id);
@@ -178,6 +188,18 @@ function haoliState(room, viewer) {
     sentences: finished ? sentences : [],
     serverNow: now(),
   };
+}
+
+function haoliCurrent(room) {
+  const n = room.order.length;
+  if (!n) return null;
+  for (let i = 0; i < n; i += 1) {
+    const pos = (room.turnPos + i) % n;
+    const id = room.order[pos];
+    const count = room.turns.filter(turn => turn.playerId === id).length;
+    if (count < 3) return { id, pos };
+  }
+  return null;
 }
 
 function haoliFinish(room) {
@@ -266,6 +288,7 @@ async function handleHaoli(req, res, url, parts) {
     room.theme = haoliTheme();
     room.turns = [];
     room.turn = 0;
+    room.turnPos = 0;
     room.startedAt = now();
     room.updatedAt = now();
     return sendJson(res, 200, { state: haoliState(room, player) });
@@ -276,14 +299,39 @@ async function handleHaoli(req, res, url, parts) {
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
-    const currentId = room.order[room.turn % room.order.length];
-    if (currentId !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
+    const current = haoliCurrent(room);
+    if (!current || current.id !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
     const text = cleanLine(body.text);
     room.turns.push({ playerId: player.id, name: player.name, text, at: now() });
     room.turn += 1;
+    room.turnPos = (current.pos + 1) % Math.max(1, room.order.length);
     room.updatedAt = now();
-    if (room.turn >= room.order.length * 3) haoliFinish(room);
+    if (!haoliCurrent(room)) haoliFinish(room);
     return sendJson(res, 200, { state: haoliState(room, player) });
+  }
+
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'leave' && method === 'POST') {
+    const room = requireRoom(haoliRooms, rest[1]);
+    const body = await readJson(req);
+    const player = requirePlayer(room, body.token);
+    room.players = room.players.filter(p => p.id !== player.id);
+    room.order = room.order.filter(id => id !== player.id);
+    if (room.hostId === player.id) {
+      room.hostId = nextHost(room);
+    }
+    if (!room.players.length) {
+      haoliRooms.delete(room.code);
+      return sendJson(res, 200, { left: true });
+    }
+    if (room.phase === 'writing') {
+      if (!room.order.length) haoliFinish(room);
+      else {
+        room.turnPos %= room.order.length;
+        if (!haoliCurrent(room)) haoliFinish(room);
+      }
+    }
+    room.updatedAt = now();
+    return sendJson(res, 200, { left: true });
   }
 
   if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'end' && method === 'POST') {
@@ -577,6 +625,44 @@ async function handleMaifu(req, res, url, parts) {
     }
     room.updatedAt = now();
     return sendJson(res, 200, { state: maifuState(room, player) });
+  }
+
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'leave' && method === 'POST') {
+    const room = requireRoom(maifuRooms, rest[1]);
+    const body = await readJson(req);
+    const player = requirePlayer(room, body.token);
+    room.players = room.players.filter(p => p.id !== player.id);
+    delete room.scores[player.id];
+    if (room.hostId === player.id) {
+      room.hostId = nextHost(room);
+    }
+    if (room.game) {
+      delete room.game.sentences[player.id];
+      delete room.game.votes[player.id];
+      for (const [voter, target] of Object.entries(room.game.votes)) {
+        if (target === player.id) delete room.game.votes[voter];
+      }
+      if (room.phase === 'playing' && room.players.length) {
+        if (room.game.phase === 'writing') {
+          const allDone = room.players.every(p => (room.game.sentences[p.id] || []).length >= room.game.round);
+          if (allDone) {
+            if (room.game.round >= MAIFU_ROUNDS) room.game.phase = 'voting';
+            else room.game.round += 1;
+          }
+        } else if (room.game.phase === 'voting'
+          && Object.keys(room.game.votes).length >= room.players.length) {
+          scoreGame(room);
+          room.lastResult = room.history[room.history.length - 1];
+          maifuAssign(room);
+        }
+      }
+    }
+    if (!room.players.length) {
+      maifuRooms.delete(room.code);
+      return sendJson(res, 200, { left: true });
+    }
+    room.updatedAt = now();
+    return sendJson(res, 200, { left: true });
   }
 
   if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'end' && method === 'POST') {
