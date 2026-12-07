@@ -54,15 +54,13 @@ function renderHome() {
   $('#app').innerHTML = `
     <section class="card">
       <h1>诗面埋伏</h1>
-      <p class="lede">每人拿到一个主题，其中一人与大家不同。四句诗写完后投票，找出那个卧底。</p>
-      <label for="name">雅号</label>
+            <label for="name">雅号</label>
       <input id="name" type="text" maxlength="12" value="${esc(app.name || '')}" placeholder="留一个雅号">
       <div class="row"><button class="primary" id="create">开一席</button></div>
       <label for="code">邀请码</label>
       <input id="code" type="text" maxlength="6" placeholder="四位邀请码">
       <div class="row"><button id="join">入席</button></div>
       <p class="error" id="error">${esc(app.error)}</p>
-      <p class="hint">至少三人。每句不超过 12 个字，可以有一个逗号；句号等收句符号不行。</p>
     </section>`;
   $('#create').addEventListener('click', createRoom);
   $('#join').addEventListener('click', () => join($('#code').value));
@@ -177,8 +175,7 @@ function renderLobby(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>诗面埋伏</h1>
-      <p class="lede">把邀请码递给朋友，人齐后由席主开局。</p>
-      <p>邀请码 <span class="code">${esc(st.code)}</span></p>
+            <p>邀请码 <span class="code">${esc(st.code)}</span></p>
       <h2>席间</h2>
       <ul class="players">
         ${st.players.map(p => `<li><span>${esc(p.name)}</span>${p.isHost ? '<span class="tag">席主</span>' : ''}<span class="score">${p.score || 0} 分</span></li>`).join('')}
@@ -188,7 +185,6 @@ function renderLobby(st) {
         <button class="quiet" id="copy">复制邀请</button>
       </div>
       <p class="error" id="error">${esc(app.error)}</p>
-      <p class="hint">至少三人；开局后本轮玩家不再变化。</p>
     </section>`;
   $('#start')?.addEventListener('click', () => act('start'));
   $('#copy')?.addEventListener('click', copyInvite);
@@ -216,8 +212,7 @@ function renderWriting(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>第 ${st.round} / ${st.rounds} 句</h1>
-      <p class="lede">只有你知道自己的主题。写完一句，大家都能看到彼此这一轮的内容。</p>
-      <label>你的主题</label>
+            <label>你的主题</label>
       <div class="theme">${esc(st.myTheme || '')}</div>
       ${st.hasWritten
         ? `<p class="status">这一轮你已写好${st.waitingFor.length ? `，等 ${esc(st.waitingFor.join('、'))}` : ''}。</p>`
@@ -259,8 +254,7 @@ function renderVoting(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>投票</h1>
-      <p class="lede">四句都写满了。选出你认为拿到不同主题的那个人。已投 ${st.votesIn} / ${st.votesNeeded}。</p>
-      <h2>四句合看</h2>
+            <h2>四句合看</h2>
       <ul class="players">${playerSentences(st)}</ul>
       ${st.myVote
         ? `<p class="status">你已投票，等其他人。</p>`
@@ -288,8 +282,7 @@ function renderDone(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>复盘</h1>
-      <p class="lede">共 ${st.history.length} 局。</p>
-      <h2>总分</h2>
+            <h2>总分</h2>
       <ul class="rank">
         ${ranking.map((p, i) => `<li><span class="no">${i + 1}</span><span>${esc(p.name)}</span><span class="score">${p.score || 0} 分</span></li>`).join('')}
       </ul>

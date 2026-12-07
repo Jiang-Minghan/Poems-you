@@ -54,8 +54,7 @@ function renderHome() {
   $('#app').innerHTML = `
     <section class="card">
       <h1>诗之毫厘</h1>
-      <p class="lede">一人一句，只看得见紧挨着自己的那一句。每人写满三句，合成一首共同的诗。</p>
-      <label for="name">雅号</label>
+            <label for="name">雅号</label>
       <input id="name" type="text" maxlength="12" value="${esc(app.name || '')}" placeholder="留一个雅号">
       <div class="row">
         <button class="primary" id="create">开一席</button>
@@ -66,7 +65,6 @@ function renderHome() {
         <button id="join">入席</button>
       </div>
       <p class="error" id="error">${esc(app.error)}</p>
-      <p class="hint">规则：每人每句不超过 12 个字；逗号可以，句号、问号这类收句符号不行。</p>
     </section>`;
   $('#create').addEventListener('click', createRoom);
   $('#join').addEventListener('click', () => join($('#code').value));
@@ -177,8 +175,7 @@ function renderLobby(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>诗之毫厘</h1>
-      <p class="lede">把邀请码递给朋友。人齐后由席主开局。</p>
-      <p>邀请码 <span class="code">${esc(st.code)}</span></p>
+            <p>邀请码 <span class="code">${esc(st.code)}</span></p>
       <h2>席间</h2>
       <ul class="players">
         ${st.players.map(p => `<li><span class="dot"></span>${esc(p.name)}${p.isHost ? ' <span class="tag">席主</span>' : ''}</li>`).join('')}
@@ -188,7 +185,6 @@ function renderLobby(st) {
         <button class="quiet" id="copy">复制邀请</button>
       </div>
       <p class="error" id="error">${esc(app.error)}</p>
-      <p class="hint">至少两人。开局后本轮玩家不再变化，顺序按入席先后。</p>
     </section>`;
   $('#start')?.addEventListener('click', () => act('start'));
   $('#copy')?.addEventListener('click', copyInvite);
@@ -209,14 +205,12 @@ function renderWriting(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>第 ${Math.floor(st.turn / st.players.length) + 1} 句</h1>
-      <p class="lede">${st.isFirst ? '主题由你起笔，只有你看得到。' : '只看得见紧挨着你的那一句。'}</p>
-      ${st.theme ? `<div class="theme">${esc(st.theme)}</div>` : ''}
+            ${st.theme ? `<div class="theme">${esc(st.theme)}</div>` : ''}
       ${st.previousText ? `<label>上一句</label><div class="prev">${esc(st.previousText)}</div>` : ''}
       ${st.isMyTurn ? `
         <label for="line">你的这一句</label>
         <input id="line" type="text" maxlength="24" placeholder="不超过 12 个字，可以有一个逗号">
         <div class="row"><button class="primary" id="submit">落笔</button></div>
-        <p class="hint">句号、问号等收句符号会被拒绝；英文逗号和顿号会换成中文逗号。</p>
       ` : `<p class="status">轮到 <b>${esc(current?.name || '')}</b> 写第 ${st.turn + 1} 句。</p>`}
       <p class="error" id="error">${esc(app.error)}</p>
       ${mine.length ? `<h2>你写过的句子</h2><ul class="poem">${mine.map(text => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}
@@ -249,8 +243,7 @@ function renderDone(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>合诗已成</h1>
-      <p class="lede">主题：<b>${esc(st.theme || '')}</b></p>
-      <ul class="poem">
+            <ul class="poem">
         ${st.sentences.map(entry => entry.sentences.map(text => `<li><b>${esc(entry.name)}</b>：${esc(text)}</li>`).join('')).join('')}
       </ul>
       <div class="row">
@@ -258,7 +251,6 @@ function renderDone(st) {
         <button id="save">保存图片</button>
         <button class="quiet" id="copy">复制邀请</button>
       </div>
-      <p class="hint">席主已顺延给下一位：${esc(st.hostName)}。</p>
     </section>`;
   $('#again')?.addEventListener('click', () => act('start'));
   $('#save')?.addEventListener('click', saveImage);
