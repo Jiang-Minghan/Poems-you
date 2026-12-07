@@ -2343,6 +2343,41 @@ body.palette-shift .color-veil { animation: veil 820ms ease; }
 .round-export { display: flex; justify-content: flex-end; margin-top: 10px; }
 .round-export .btn { min-height: 32px; height: 32px; font-size: 10.5px; }
 
-.more-games { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--c-line); }
-.more-games a { font-size: 11px; color: var(--c-inkSoft); text-decoration: none; letter-spacing: 0.03em; }
-.more-games a:hover { color: var(--c-accent); }
+.more-games {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin: 18px 0 0;
+  max-width: 440px;
+}
+.more-games a {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 13px;
+  border: 1px solid var(--c-line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--c-paper2) 78%, transparent);
+  color: var(--c-ink);
+  text-decoration: none;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.more-games a:hover { border-color: var(--c-accent); background: var(--c-paper2); }
+.more-games svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 460px) {
+  .more-games { gap: 8px; }
+  .more-games a { padding: 10px; font-size: 13px; }
+}
