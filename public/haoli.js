@@ -209,7 +209,7 @@ function renderWriting(st) {
       ${st.previousText ? `<label>上一句</label><div class="prev">${esc(st.previousText)}</div>` : ''}
       ${st.isMyTurn ? `
         <label for="line">你的这一句</label>
-        <input id="line" type="text" maxlength="24" placeholder="不超过 12 个字，可以有一个逗号">
+        <input id="line" type="text" maxlength="24" placeholder="写一句">
         <div class="row"><button class="primary" id="submit">落笔</button></div>
       ` : `<p class="status">轮到 <b>${esc(current?.name || '')}</b> 写第 ${st.turn + 1} 句。</p>`}
       <p class="error" id="error">${esc(app.error)}</p>
@@ -281,7 +281,7 @@ function saveImage() {
   ctx.fillText('诗之毫厘 · 合诗', PAD, 56);
   ctx.fillStyle = '#6a5d58';
   ctx.font = '22px system-ui, "PingFang SC", sans-serif';
-  ctx.fillText(`主题：${st.theme || ''} · ${st.players.length} 人 · 每人三句`, PAD, 118);
+  ctx.fillText(`主题：${st.theme || ''}`, PAD, 118);
   let y = 176;
   ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
   for (const line of lines) {

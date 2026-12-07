@@ -217,7 +217,7 @@ function renderWriting(st) {
       ${st.hasWritten
         ? `<p class="status">这一轮你已写好${st.waitingFor.length ? `，等 ${esc(st.waitingFor.join('、'))}` : ''}。</p>`
         : `<label for="line">写一句</label>
-           <input id="line" type="text" maxlength="24" placeholder="不超过 12 个字">
+           <input id="line" type="text" maxlength="24" placeholder="写一句">
            <div class="row"><button class="primary" id="submit">落笔</button></div>`}
       ${me?.sentences?.length ? `<h2>你写过的句子</h2><ol class="lines">${me.sentences.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
       <h2>大家的句子</h2>
@@ -254,7 +254,8 @@ function renderVoting(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>投票</h1>
-            <h2>四句合看</h2>
+      <p class="status">已投 ${st.votesIn} / ${st.votesNeeded}</p>
+      <h2>四句合看</h2>
       <ul class="players">${playerSentences(st)}</ul>
       ${st.myVote
         ? `<p class="status">你已投票，等其他人。</p>`
