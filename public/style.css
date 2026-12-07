@@ -2384,3 +2384,6 @@ body.palette-shift .color-veil { animation: veil 820ms ease; }
   .more-games { gap: 8px; }
   .more-games a { padding: 10px; font-size: 13px; }
 }
+
+.more-games-label { margin: 18px 0 0; font-size: 10px; letter-spacing: 0.24em; color: var(--c-inkSoft); }
+.more-games-label + .more-games { margin-top: 7px; }

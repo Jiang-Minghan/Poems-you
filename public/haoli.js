@@ -1,3 +1,5 @@
+const RULES = "<h3>怎么玩</h3><p>席主开席，朋友凭邀请码入席；席主开始后本轮玩家固定，顺序按入席先后。</p><p>第一人拿到主题写一句；之后每人只看得见紧挨着自己的上一句。</p><p>每句不超过 12 个字，可以含逗号；句号、问号等收句符号不行，其他符号会被清洗。</p><p>每人写满 3 句后结束，展示合诗；席主顺延给下一位，也可随时结束。</p>";
+
 const app = {
   token: '',
   name: '',
@@ -64,9 +66,11 @@ function renderHome() {
       <div class="row">
         <button id="join">入席</button>
       </div>
+      <div class="row"><button class="quiet" id="how">怎么玩</button></div>
       <p class="error" id="error">${esc(app.error)}</p>
     </section>`;
   $('#create').addEventListener('click', createRoom);
+  $('#how')?.addEventListener('click', openRules);
   $('#join').addEventListener('click', () => join($('#code').value));
   $('#code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('#code').value); });
 }
@@ -308,6 +312,17 @@ function saveImage() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1200);
   }, 'image/png');
+}
+
+function openRules() {
+  const mask = document.createElement('div');
+  mask.className = 'rules-mask';
+  mask.innerHTML = '<div class="rules-box" role="dialog" aria-modal="true">' + RULES +
+    '<div class="rules-close"><button class="primary" type="button">知道了</button></div></div>';
+  mask.addEventListener('click', event => {
+    if (event.target === mask || event.target.closest('.rules-close')) mask.remove();
+  });
+  document.body.appendChild(mask);
 }
 
 boot();
