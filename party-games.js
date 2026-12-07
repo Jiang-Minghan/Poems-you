@@ -145,13 +145,16 @@ function haoliTheme() {
 }
 
 function haoliState(room, viewer) {
-  const viewerIndex = room.order.indexOf(viewer.id);
-  const total = room.order.length * 3;
+  const rosterIds = room.order.length
+    ? room.order.slice()
+    : room.players.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
+  const viewerIndex = rosterIds.indexOf(viewer.id);
+  const total = rosterIds.length * 3;
   const finished = room.phase === 'done';
   const currentId = finished ? null : room.order[room.turn % room.order.length];
   const previous = room.turn > 0 ? room.turns[room.turn - 1] : null;
   const showTheme = finished || viewerIndex === 0;
-  const sentences = room.order.map(id => {
+  const sentences = rosterIds.map(id => {
     const player = room.players.find(p => p.id === id);
     const own = room.turns.filter(t => t.playerId === id).map(t => t.text);
     return { id, name: player ? player.name : '', sentences: own };
@@ -164,7 +167,7 @@ function haoliState(room, viewer) {
     phase: room.phase,
     theme: showTheme ? room.theme : null,
     isFirst: viewerIndex === 0,
-    players: room.order.map(id => publicPlayer(room, room.players.find(p => p.id === id))),
+    players: rosterIds.map(id => publicPlayer(room, room.players.find(p => p.id === id))),
     order: room.order.slice(),
     turn: room.turn,
     total,
