@@ -7,6 +7,7 @@ ENV PORT=8787
 
 COPY package.json ./
 COPY server.js ./
+COPY party-games.js ./
 COPY public ./public
 COPY data ./data
 
