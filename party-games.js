@@ -174,7 +174,7 @@ function haoliState(room, viewer) {
   const finished = room.phase === 'done';
   const currentId = finished ? null : (current ? current.id : null);
   const previous = room.turns.length ? room.turns[room.turns.length - 1] : null;
-  const showInspirations = !finished && viewerIndex === 0;
+  const showInspirations = !finished && viewerIndex === 0 && room.turns.length === 0;
   const sentences = rosterIds.map(id => {
     const player = room.players.find(p => p.id === id);
     const own = room.turns.filter(t => t.playerId === id).map(t => t.text);
