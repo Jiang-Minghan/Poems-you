@@ -63,14 +63,11 @@ function renderHome() {
       </div>
       <label for="code">邀请码</label>
       <input id="code" type="text" maxlength="6" placeholder="四位邀请码" value="${esc(new URLSearchParams(location.search).get('room') || '')}">
-      <div class="roster" id="roster"></div>
       <div class="row"><button id="join">入席</button><button class="quiet" id="how">怎么玩</button></div>
       <p class="error" id="error">${esc(app.error)}</p>
     </section>`;
   $('#create').addEventListener('click', createRoom);
   $('#how')?.addEventListener('click', openRules);
-  $('#code').addEventListener('input', event => previewRoom(event.target.value));
-  previewRoom($('#code').value);
   $('#join').addEventListener('click', () => join($('#code').value));
   $('#code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('#code').value); });
 }
@@ -185,14 +182,17 @@ function renderLobby(st) {
       <ul class="players">
         ${st.players.map(p => `<li><span class="dot"></span>${esc(p.name)}${p.isHost ? ' <span class="tag">席主</span>' : ''}</li>`).join('')}
       </ul>
+      <p class="status">已入席 ${st.players.length} 人${isHost && st.players.length < 2 ? '，还需 ' + (2 - st.players.length) + ' 人' : ''}</p>
       <div class="row">
         ${isHost ? `<button class="primary" id="start" ${st.players.length < 2 ? 'disabled' : ''}>开始游戏</button>` : ''}
         <button class="quiet" id="copy">复制邀请</button>
+        <button class="quiet" id="refresh">刷新</button>
       </div>
       <p class="error" id="error">${esc(app.error)}</p>
     </section>`;
   $('#start')?.addEventListener('click', () => act('start'));
   $('#copy')?.addEventListener('click', copyInvite);
+  $('#refresh')?.addEventListener('click', refresh);
 }
 
 function copyInvite() {
@@ -315,19 +315,6 @@ function saveImage() {
   }, 'image/png');
 }
 
-async function previewRoom(raw) {
-  const el = $('#roster');
-  if (!el) return;
-  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-  if (code.length < 4) { el.textContent = ''; return; }
-  try {
-    const data = await api('/api/haoli/rooms/' + encodeURIComponent(code) + '/peek');
-    el.textContent = data.players.length ? '席间：' + data.players.map(p => p.name).join('、') : '';
-  } catch {
-    el.textContent = '';
-  }
-}
-
 function openRules() {
   const mask = document.createElement('div');
   mask.className = 'rules-mask';
@@ -338,5 +325,9 @@ function openRules() {
   });
   document.body.appendChild(mask);
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && app.code) refresh();
+});
 
 boot();
