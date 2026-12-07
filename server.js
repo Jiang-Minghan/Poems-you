@@ -1,7 +1,12 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { handlePartyGames } from './party-games.js';
+let handlePartyGames = async () => false;
+try {
+  ({ handlePartyGames } = await import('./party-games.js'));
+} catch (err) {
+  console.error('party games unavailable:', err && err.message);
+}
 import zlib from 'node:zlib';
 import path from 'node:path';
 import os from 'node:os';
