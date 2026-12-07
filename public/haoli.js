@@ -42,7 +42,7 @@ async function api(path, options = {}) {
 function boot() {
   app.token = load('sg.haoli.token') || newToken();
   store('sg.haoli.token', app.token);
-  app.name = load('sg.name') || '';
+  app.name = load('sg.haoli.name') || load('sg.name') || '';
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
   if (code) join(code);
@@ -60,7 +60,7 @@ function renderHome() {
         <button class="primary" id="create">开一席</button>
       </div>
       <label for="code">邀请码</label>
-      <input id="code" type="text" maxlength="6" placeholder="四位邀请码">
+      <input id="code" type="text" maxlength="6" placeholder="四位邀请码" value="${esc(new URLSearchParams(location.search).get('room') || '')}">
       <div class="row">
         <button id="join">入席</button>
       </div>
@@ -75,6 +75,7 @@ function readName() {
   const name = ($('#name')?.value || '').trim().replace(/\s+/g, ' ').slice(0, 12);
   if (!name) throw new Error('先留一个雅号。');
   app.name = name;
+  store('sg.haoli.name', name);
   store('sg.name', name);
   return name;
 }
@@ -100,7 +101,7 @@ async function join(code) {
       renderHome();
       throw new Error('先留一个雅号。');
     }
-    const name = app.name || readName();
+    const name = $('#name') ? readName() : app.name;
     const data = await api(`/api/haoli/rooms/${encodeURIComponent(code.toUpperCase())}/join`, {
       method: 'POST',
       body: JSON.stringify({ name, token: app.token }),
