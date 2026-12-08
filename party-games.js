@@ -513,6 +513,9 @@ function maifuState(room, viewer) {
     votesIn,
     votesNeeded,
     myVote: game.votes[viewer.id] || null,
+    canVote: room.phase === 'playing' && (
+      game.phase === 'voting' || (game.phase === 'writing' && game.round >= 2)
+    ),
     lastResult: room.lastResult || null,
     scores: room.scores,
     history: done ? room.history : [],
@@ -625,7 +628,7 @@ async function handleMaifu(req, res, url, parts) {
     const alive = room.players.filter(p => !p.left);
     const allDone = alive.every(p => (room.game.sentences[p.id] || []).length >= room.game.round);
     if (allDone) {
-      if (room.game.round >= MAIFU_ROUNDS) room.game.phase = 'voting';
+      if (room.game.round === 1 || room.game.round >= MAIFU_ROUNDS) room.game.phase = 'voting';
       else room.game.round += 1;
     }
     room.updatedAt = now();
@@ -639,7 +642,9 @@ async function handleMaifu(req, res, url, parts) {
     if (room.phase !== 'playing' || !room.game) {
       throw new GameError(409, 'not_voting', '现在不在投票。');
     }
-    if (room.game.phase !== 'writing' && room.game.phase !== 'voting') {
+    const canVoteNow = room.game.phase === 'voting'
+      || (room.game.phase === 'writing' && room.game.round >= 2);
+    if (!canVoteNow) {
       throw new GameError(409, 'not_voting', '现在不在投票。');
     }
     if (room.game.votes[player.id]) throw new GameError(409, 'voted', '你已经投过票了。');
@@ -650,11 +655,22 @@ async function handleMaifu(req, res, url, parts) {
     room.game.votes[player.id] = target.id;
     const alive = room.players.filter(p => !p.left);
     if (Object.keys(room.game.votes).length >= alive.length) {
-      scoreGame(room);
-      room.lastResult = room.history[room.history.length - 1];
-      maifuAssign(room);
-    } else if (room.game.phase === 'writing' && room.game.round >= MAIFU_ROUNDS) {
-      room.game.phase = 'voting';
+      const counts = {};
+      for (const p of alive) counts[p.id] = 0;
+      for (const target of Object.values(room.game.votes)) {
+        if (counts[target] !== undefined) counts[target] += 1;
+      }
+      const underVotes = counts[room.game.undercoverId] || 0;
+      const caught = underVotes > 0 && alive.every(p => p.id === room.game.undercoverId || counts[p.id] < underVotes);
+      if (room.game.round === 1 && !caught) {
+        room.game.votes = {};
+        room.game.round = 2;
+        room.game.phase = 'writing';
+      } else {
+        scoreGame(room);
+        room.lastResult = room.history[room.history.length - 1];
+        maifuAssign(room);
+      }
     }
     room.updatedAt = now();
     return sendJson(res, 200, { state: maifuState(room, player) });

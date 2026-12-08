@@ -1,4 +1,4 @@
-const RULES = "<h3>怎么玩</h3><p>至少三人。席主开始后本轮玩家固定；系统从同一组题材里抽两种，一人拿到与大家不同的那一种。</p><p>每轮每人写一句，共 4 轮；每轮写完大家互相可见。每句不超过 12 个字，可以用逗号。</p><p>随时可以投票，投票后不能再写，投出后不能改；全员投完即结算。卧底票数唯一最高：卧底 0 分，其余 +3；卧底并列最高：卧底与并列者 0 分，其余 +2；卧底不是最高：卧底 +5，票数高于卧底者 0 分，其余 +1。</p><p>一局结束自动开下一局，分数累计；席主随时可结束并查看复盘。</p>";
+const RULES = "<h3>怎么玩</h3><p>至少三人。席主开始后本轮玩家固定；系统从同一组题材里抽两种，一人拿到与大家不同的那一种。</p><p>每轮每人写一句，共 4 轮；每轮写完大家互相可见。每句不超过 12 个字，可以用逗号。</p><p>第一句写完后全员投票：卧底被投出则本局结束；否则继续，之后每人随时可投，投票后不能再写，投出后不能改。卧底票数唯一最高：卧底 0 分，其余 +3；卧底并列最高：卧底与并列者 0 分，其余 +2；卧底不是最高：卧底 +5，票数高于卧底者 0 分，其余 +1。</p><p>一局结束自动开下一局，分数累计；席主随时可结束并查看复盘。</p>";
 
 const app = {
   token: '',
@@ -242,7 +242,7 @@ function renderWriting(st) {
           : `<label for="line">写一句</label>
            <input id="line" type="text" maxlength="24" placeholder="写一句" value="${esc(app.draft)}">
            <div class="row"><button class="primary" id="submit">落笔</button></div>`}
-      ${st.myVote ? '' : `<h2>投票</h2><div class="row">${st.players.filter(p => p.id !== app.me).map(p => `<button data-vote="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`}
+      ${st.canVote && !st.myVote ? `<h2>投票</h2><div class="row">${st.players.filter(p => p.id !== app.me).map(p => `<button data-vote="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>` : ''}
       ${me?.sentences?.length ? `<h2>你写过的句子</h2><ol class="lines">${me.sentences.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
       <h2>大家的句子</h2>
       <ul class="players">${playerSentences(st)}</ul>
