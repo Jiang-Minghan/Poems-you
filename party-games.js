@@ -169,7 +169,7 @@ function haoliState(room, viewer) {
     ? room.order.slice()
     : room.players.filter(p => !p.left).slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
   const viewerIndex = rosterIds.indexOf(viewer.id);
-  const total = rosterIds.length * 3;
+  const total = rosterIds.length * 4;
   const current = room.phase === 'writing' ? haoliCurrent(room) : null;
   const finished = room.phase === 'done';
   const currentId = finished ? null : (current ? current.id : null);
@@ -216,7 +216,7 @@ function haoliCurrent(room) {
     const owner = room.players.find(p => p.id === id);
     if (!owner || owner.left) continue;
     const count = room.turns.filter(turn => turn.playerId === id).length;
-    if (count < 3) return { id, pos };
+    if (count < 4) return { id, pos };
   }
   return null;
 }
