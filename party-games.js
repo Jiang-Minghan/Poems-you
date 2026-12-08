@@ -749,7 +749,7 @@ async function handleMaifu(req, res, url, parts) {
         }
       } else if (top[0].id === room.game.undercoverId) {
         const forced = {};
-        for (const p of alive) forced[p.id] = p.id === room.game.undercoverId ? 0 : 3;
+        for (const p of alive) forced[p.id] = p.id === room.game.undercoverId ? 0 : 2;
         finish(forced);
       } else {
         const forced = {};
