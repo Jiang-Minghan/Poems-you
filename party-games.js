@@ -608,7 +608,13 @@ async function handleMaifu(req, res, url, parts) {
     const room = requireRoom(maifuRooms, rest[1]);
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
-    if (room.phase !== 'playing' || !room.game || room.game.phase !== 'writing') {
+    if (room.phase !== 'playing' || !room.game) {
+      throw new GameError(409, 'not_writing', '现在不在写诗。');
+    }
+    if (room.game.votes[player.id]) {
+      throw new GameError(409, 'voted', '你已经投过票了，不能再写。');
+    }
+    if (room.game.phase !== 'writing') {
       throw new GameError(409, 'not_writing', '现在不在写诗。');
     }
     const list = room.game.sentences[player.id] || [];
@@ -630,7 +636,10 @@ async function handleMaifu(req, res, url, parts) {
     const room = requireRoom(maifuRooms, rest[1]);
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
-    if (room.phase !== 'playing' || !room.game || room.game.phase !== 'voting') {
+    if (room.phase !== 'playing' || !room.game) {
+      throw new GameError(409, 'not_voting', '现在不在投票。');
+    }
+    if (room.game.phase !== 'writing' && room.game.phase !== 'voting') {
       throw new GameError(409, 'not_voting', '现在不在投票。');
     }
     if (room.game.votes[player.id]) throw new GameError(409, 'voted', '你已经投过票了。');
@@ -642,9 +651,10 @@ async function handleMaifu(req, res, url, parts) {
     const alive = room.players.filter(p => !p.left);
     if (Object.keys(room.game.votes).length >= alive.length) {
       scoreGame(room);
-      room.game.phase = 'result';
-      maifuAssign(room);
       room.lastResult = room.history[room.history.length - 1];
+      maifuAssign(room);
+    } else if (room.game.phase === 'writing' && room.game.round >= MAIFU_ROUNDS) {
+      room.game.phase = 'voting';
     }
     room.updatedAt = now();
     return sendJson(res, 200, { state: maifuState(room, player) });

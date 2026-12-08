@@ -1,4 +1,4 @@
-const RULES = "<h3>怎么玩</h3><p>至少三人。席主开始后本轮玩家固定；系统从同一组题材里抽两种，一人拿到与大家不同的那一种。</p><p>每轮每人写一句，共 4 轮；每轮写完大家互相可见。每句不超过 12 个字，可以用逗号。</p><p>4 句写满后投票。卧底票数唯一最高：卧底 0 分，其余 +3；卧底并列最高：卧底与并列者 0 分，其余 +2；卧底不是最高：卧底 +5，票数高于卧底者 0 分，其余 +1。</p><p>一局结束自动开下一局，分数累计；席主随时可结束并查看复盘。</p>";
+const RULES = "<h3>怎么玩</h3><p>至少三人。席主开始后本轮玩家固定；系统从同一组题材里抽两种，一人拿到与大家不同的那一种。</p><p>每轮每人写一句，共 4 轮；每轮写完大家互相可见。每句不超过 12 个字，可以用逗号。</p><p>随时可以投票，投票后不能再写，投出后不能改；全员投完即结算。卧底票数唯一最高：卧底 0 分，其余 +3；卧底并列最高：卧底与并列者 0 分，其余 +2；卧底不是最高：卧底 +5，票数高于卧底者 0 分，其余 +1。</p><p>一局结束自动开下一局，分数累计；席主随时可结束并查看复盘。</p>";
 
 const app = {
   token: '',
@@ -223,7 +223,7 @@ function resultBanner(st) {
   if (!r) return '';
   return `<div class="result">
     <b>上一局</b>：卧底是 <b>${esc(r.undercoverName)}</b>。
-    ${st.players.map(p => `${esc(p.name)} ${r.deltas[p.id] > 0 ? '+' : ''}${r.deltas[p.id] ?? 0}`).join(' · ')}
+    ${st.players.map(p => `${esc(p.name)}（${esc(r.themes[p.id] || '')}）${r.deltas[p.id] > 0 ? '+' : ''}${r.deltas[p.id] ?? 0}`).join(' · ')}
   </div>`;
 }
 
@@ -235,11 +235,14 @@ function renderWriting(st) {
       <h1>第 ${st.round} / ${st.rounds} 句</h1>
             <label>你的主题</label>
       <div class="theme">${esc(st.myTheme || '')}</div>
-      ${st.hasWritten
-        ? `<p class="status">这一轮你已写好${st.waitingFor.length ? `，等 ${esc(st.waitingFor.join('、'))}` : ''}。</p>`
-        : `<label for="line">写一句</label>
+      ${st.myVote
+        ? '<p class="status">已投票，不能再写。</p>'
+        : st.hasWritten
+          ? `<p class="status">这一轮你已写好${st.waitingFor.length ? `，等 ${esc(st.waitingFor.join('、'))}` : ''}。</p>`
+          : `<label for="line">写一句</label>
            <input id="line" type="text" maxlength="24" placeholder="写一句" value="${esc(app.draft)}">
            <div class="row"><button class="primary" id="submit">落笔</button></div>`}
+      ${st.myVote ? '' : `<h2>投票</h2><div class="row">${st.players.filter(p => p.id !== app.me).map(p => `<button data-vote="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`}
       ${me?.sentences?.length ? `<h2>你写过的句子</h2><ol class="lines">${me.sentences.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
       <h2>大家的句子</h2>
       <ul class="players">${playerSentences(st)}</ul>
@@ -253,6 +256,9 @@ function renderWriting(st) {
   $('#submit')?.addEventListener('click', submitLine);
   $('#line')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitLine(); });
   $('#line')?.addEventListener('input', e => { app.draft = e.target.value; });
+  $('#app').querySelectorAll('[data-vote]').forEach(btn => {
+    btn.addEventListener('click', () => act('vote', { targetId: btn.dataset.vote }));
+  });
   $('#copy')?.addEventListener('click', copyInvite);
   $('#end')?.addEventListener('click', () => {
     if (confirm('结束游戏并生成复盘吗？')) act('end');
