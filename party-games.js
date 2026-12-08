@@ -484,7 +484,7 @@ function maifuAssign(room) {
   for (const player of alive) room.game.sentences[player.id] = [];
 }
 
-function scoreGame(room) {
+function scoreGame(room, forcedDeltas = null) {
   const game = room.game;
   const alive = room.players.filter(p => !p.left);
   const counts = {};
@@ -508,6 +508,9 @@ function scoreGame(room) {
       else if (counts[player.id] > undercoverVotes) deltas[player.id] = 0;
       else deltas[player.id] = 1;
     }
+  }
+  if (forcedDeltas) {
+    for (const player of alive) deltas[player.id] = forcedDeltas[player.id] ?? 0;
   }
   const entry = {
     index: game.index,
@@ -730,12 +733,27 @@ async function handleMaifu(req, res, url, parts) {
       for (const target of Object.values(room.game.votes)) {
         if (counts[target] !== undefined) counts[target] += 1;
       }
-      const underVotes = counts[room.game.undercoverId] || 0;
-      const caught = underVotes > 0 && alive.every(p => p.id === room.game.undercoverId || counts[p.id] < underVotes);
-      if (room.game.round === 1 && !caught) {
-        room.game.votes = {};
-        room.game.round = 2;
-        room.game.phase = 'writing';
+      if (room.game.round === 1) {
+        const maxVotes = Math.max(...Object.values(counts));
+        const top = alive.filter(p => counts[p.id] === maxVotes);
+        if (top.length > 1) {
+          // 无人被投出，继续第二轮
+          room.game.votes = {};
+          room.game.round = 2;
+          room.game.phase = 'writing';
+        } else if (top[0].id === room.game.undercoverId) {
+          // 卧底被投出，按普通规则结算
+          scoreGame(room);
+          room.lastResult = room.history[room.history.length - 1];
+          maifuAssign(room);
+        } else {
+          // 投出了卧底之外的人：卧底 +5，其余 0
+          const forced = {};
+          for (const p of alive) forced[p.id] = p.id === room.game.undercoverId ? 5 : 0;
+          scoreGame(room, forced);
+          room.lastResult = room.history[room.history.length - 1];
+          maifuAssign(room);
+        }
       } else {
         scoreGame(room);
         room.lastResult = room.history[room.history.length - 1];
