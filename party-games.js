@@ -586,9 +586,7 @@ function maifuState(room, viewer) {
     votesIn,
     votesNeeded,
     myVote: game.votes[viewer.id] || null,
-    canVote: room.phase === 'playing' && (
-      game.phase === 'voting' || (game.phase === 'writing' && game.round >= 2)
-    ),
+    canVote: room.phase === 'playing' && game.phase === 'voting',
     lastResult: room.lastResult || null,
     scores: room.scores,
     history: done ? room.history : [],
@@ -701,8 +699,7 @@ async function handleMaifu(req, res, url, parts) {
     const alive = room.players.filter(p => !p.left);
     const allDone = alive.every(p => (room.game.sentences[p.id] || []).length >= room.game.round);
     if (allDone) {
-      if (room.game.round === 1 || room.game.round >= MAIFU_ROUNDS) room.game.phase = 'voting';
-      else room.game.round += 1;
+      room.game.phase = 'voting';
     }
     room.updatedAt = now();
     return sendJson(res, 200, { state: maifuState(room, player) });
@@ -715,9 +712,7 @@ async function handleMaifu(req, res, url, parts) {
     if (room.phase !== 'playing' || !room.game) {
       throw new GameError(409, 'not_voting', '现在不在投票。');
     }
-    const canVoteNow = room.game.phase === 'voting'
-      || (room.game.phase === 'writing' && room.game.round >= 2);
-    if (!canVoteNow) {
+    if (room.game.phase !== 'voting') {
       throw new GameError(409, 'not_voting', '现在不在投票。');
     }
     if (room.game.votes[player.id]) throw new GameError(409, 'voted', '你已经投过票了。');
@@ -733,31 +728,33 @@ async function handleMaifu(req, res, url, parts) {
       for (const target of Object.values(room.game.votes)) {
         if (counts[target] !== undefined) counts[target] += 1;
       }
-      if (room.game.round === 1) {
-        const maxVotes = Math.max(...Object.values(counts));
-        const top = alive.filter(p => counts[p.id] === maxVotes);
-        if (top.length > 1) {
-          // 无人被投出，继续第二轮
-          room.game.votes = {};
-          room.game.round = 2;
-          room.game.phase = 'writing';
-        } else if (top[0].id === room.game.undercoverId) {
-          // 卧底被投出，按普通规则结算
-          scoreGame(room);
-          room.lastResult = room.history[room.history.length - 1];
-          maifuAssign(room);
-        } else {
-          // 投出了卧底之外的人：卧底 +5，其余 0
-          const forced = {};
-          for (const p of alive) forced[p.id] = p.id === room.game.undercoverId ? 5 : 0;
-          scoreGame(room, forced);
-          room.lastResult = room.history[room.history.length - 1];
-          maifuAssign(room);
-        }
-      } else {
-        scoreGame(room);
+      const maxVotes = Math.max(...Object.values(counts));
+      const top = alive.filter(p => counts[p.id] === maxVotes);
+      const finish = forced => {
+        if (forced) scoreGame(room, forced);
+        else scoreGame(room);
         room.lastResult = room.history[room.history.length - 1];
         maifuAssign(room);
+      };
+      if (top.length > 1) {
+        if (room.game.round >= MAIFU_ROUNDS) {
+          // 最后一句仍平票：卧底没被投出，卧底 +5，其余 0
+          const forced = {};
+          for (const p of alive) forced[p.id] = p.id === room.game.undercoverId ? 5 : 0;
+          finish(forced);
+        } else {
+          room.game.votes = {};
+          room.game.round += 1;
+          room.game.phase = 'writing';
+        }
+      } else if (top[0].id === room.game.undercoverId) {
+        const forced = {};
+        for (const p of alive) forced[p.id] = p.id === room.game.undercoverId ? 0 : 3;
+        finish(forced);
+      } else {
+        const forced = {};
+        for (const p of alive) forced[p.id] = p.id === room.game.undercoverId ? 5 : 0;
+        finish(forced);
       }
     }
     room.updatedAt = now();
