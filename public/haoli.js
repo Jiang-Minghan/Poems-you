@@ -278,7 +278,7 @@ function renderDone(st) {
     <section class="card">
       <h1>合诗已成</h1>
             <ul class="poem">
-        ${st.chain.map(item => `<li><b>${esc(item.name)}</b>：${esc(item.text)}</li>`).join('')}
+        ${chainRows(st.chain).map(row => `<li>${row[0] ? `<b>${esc(row[0].name)}</b>：${esc(row[0].text)}` : ''}${row[1] ? `　<b>${esc(row[1].name)}</b>：${esc(row[1].text)}` : ''}</li>`).join('')}
       </ul>
       <div class="row">
         ${isHost ? `<button class="primary" id="again">再来一局</button>` : ''}
@@ -291,9 +291,15 @@ function renderDone(st) {
   $('#copy')?.addEventListener('click', copyInvite);
 }
 
+function chainRows(chain) {
+  const rows = [];
+  for (let i = 0; i < chain.length; i += 2) rows.push(chain.slice(i, i + 2));
+  return rows;
+}
+
 function saveImage() {
   const st = app.state;
-  const lines = st.chain.map(item => `${item.name}：${item.text}`);
+  const lines = chainRows(st.chain).map(row => row.map(item => `${item.name}：${item.text}`).join('　'));
   const W = 900;
   const PAD = 56;
   const lineH = 40;
