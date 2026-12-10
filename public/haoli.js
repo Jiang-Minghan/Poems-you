@@ -229,17 +229,18 @@ function renderWriting(st) {
       ${st.needRhyme ? '<p class="status">此句需要押韵</p>' : ''}
       ${st.pingze ? `<p class="status">平仄：${esc(st.pingze)}</p>` : ''}
       ${st.previousText ? `<label>上一句</label><div class="prev">${esc(st.previousText)}</div>` : ''}
+      ${st.waitingForPattern ? '<p class="status">等第一位玩家选择起句平仄。</p>' : st.isMyTurn ? `
+        <label for="line">你的这一句（七个字）</label>
+        <input id="line" type="text" maxlength="7" placeholder="七个字" value="${esc(app.draft)}">
+        <div class="row"><button class="primary" id="submit">落笔</button></div>
+      ` : `<p class="status">轮到 <b>${esc(current?.name || '')}</b> 写第 ${st.turn + 1} 句。</p>`}
       ${st.patternChoice ? `
         <label>选择起句平仄</label>
         <div class="row">
           <button data-pattern="A">2仄4平6仄</button>
           <button data-pattern="B">2平4仄6平</button>
         </div>
-      ` : st.isMyTurn ? `
-        <label for="line">你的这一句（七个字）</label>
-        <input id="line" type="text" maxlength="7" placeholder="七个字" value="${esc(app.draft)}">
-        <div class="row"><button class="primary" id="submit">落笔</button></div>
-      ` : `<p class="status">轮到 <b>${esc(current?.name || '')}</b> 写第 ${st.turn + 1} 句。</p>`}
+      ` : ''}
       <p class="error" id="error">${esc(app.error)}</p>
       ${mine.length ? `<h2>你写过的句子</h2><ul class="poem">${mine.map(text => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}
       <div class="row">

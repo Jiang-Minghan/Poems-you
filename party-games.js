@@ -182,9 +182,10 @@ function haoliState(room, viewer) {
     currentPlayerId: currentId,
     isMyTurn: currentId === viewer.id,
     sentenceNo: currentId === viewer.id ? room.turns.length + 1 : null,
-    patternChoice: currentId === viewer.id && room.turns.length === 0 && !room.patternBase
+    patternChoice: viewer.id === rosterIds[0] && !room.patternBase && room.turns.length <= 1 && room.phase === 'writing'
       ? ['A', 'B']
       : null,
+    waitingForPattern: !room.patternBase && room.turns.length > 0 && currentId === viewer.id,
     pingze: currentId === viewer.id && haoliExpected(room, room.turns.length + 1)
       ? haoliExpected(room, room.turns.length + 1).text
       : null,
@@ -333,9 +334,10 @@ async function handleHaoli(req, res, url, parts) {
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
-    if (room.turns.length !== 0 || room.patternBase) throw new GameError(409, 'pattern_set', '起句平仄已经定了。');
-    const current = haoliCurrent(room);
-    if (!current || current.id !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
+    if (room.patternBase) throw new GameError(409, 'pattern_set', '起句平仄已经定了。');
+    if (room.turns.length > 1 || room.order[0] !== player.id) {
+      throw new GameError(409, 'not_your_turn', '现在不能选平仄。');
+    }
     if (body.pattern !== 'A' && body.pattern !== 'B') throw new GameError(400, 'bad_pattern', '平仄选错了。');
     room.patternBase = body.pattern;
     room.updatedAt = now();
@@ -349,7 +351,7 @@ async function handleHaoli(req, res, url, parts) {
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
     const current = haoliCurrent(room);
     if (!current || current.id !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
-    if (!room.patternBase) {
+    if (!room.patternBase && room.turns.length > 0) {
       throw new GameError(400, 'need_pattern', '先选一个起句平仄。');
     }
     const text = cleanLine(body.text);
