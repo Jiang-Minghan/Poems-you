@@ -145,23 +145,9 @@ function publicPlayer(room, player) {
 
 const HAOLI_RHYMES = ['a', 'o', 'e', 'i/ü', 'u', 'ai', 'ei/ui', 'ao', 'ou/iu', 'ie/üe', 'an', 'en', 'in/un', 'ang', 'ing', 'eng/ong'];
 
-const HAOLI_THEMES = [
-  '春夜', '秋江', '离别', '归乡', '山寺', '孤舟', '明月', '旧友',
-  '长安', '江南', '边塞', '雨夜', '登高', '落花', '酒席', '灯下',
-  '早春', '晚秋', '雪后', '海边', '故园', '远方', '少年', '白头',
-];
 
 function haoliRhyme() {
   return HAOLI_RHYMES[crypto.randomInt(HAOLI_RHYMES.length)];
-}
-
-function haoliInspirations() {
-  const pool = HAOLI_THEMES.slice();
-  const picked = [];
-  while (picked.length < 3 && pool.length) {
-    picked.push(pool.splice(crypto.randomInt(pool.length), 1)[0]);
-  }
-  return picked;
 }
 
 function haoliState(room, viewer) {
@@ -174,7 +160,6 @@ function haoliState(room, viewer) {
   const finished = room.phase === 'done';
   const currentId = finished ? null : (current ? current.id : null);
   const previous = room.turns.length ? room.turns[room.turns.length - 1] : null;
-  const showInspirations = !finished && viewerIndex === 0 && room.turns.length === 0;
   const sentences = rosterIds.map(id => {
     const player = room.players.find(p => p.id === id);
     const own = room.turns.filter(t => t.playerId === id).map(t => t.text);
@@ -186,7 +171,6 @@ function haoliState(room, viewer) {
     hostId: room.hostId,
     hostName: (room.players.find(p => p.id === room.hostId) || {}).name || '',
     phase: room.phase,
-    inspirations: showInspirations ? room.inspirations : null,
     isFirst: viewerIndex === 0,
     players: rosterIds
       .map(id => room.players.find(p => p.id === id))
@@ -197,6 +181,9 @@ function haoliState(room, viewer) {
     total,
     currentPlayerId: currentId,
     isMyTurn: currentId === viewer.id,
+    sentenceNo: currentId === viewer.id ? room.turns.length + 1 : null,
+    pingze: currentId === viewer.id ? haoliExpected(room, room.turns.length + 1).text : null,
+    pingzeRelation: currentId === viewer.id ? haoliExpected(room, room.turns.length + 1).relation : null,
     rhyme: room.rhyme || null,
     needRhyme: currentId === viewer.id && room.turns.length % 2 === 1,
     previousText: previous && currentId === viewer.id ? previous.text : null,
@@ -205,6 +192,22 @@ function haoliState(room, viewer) {
     chain: finished ? room.turns.map(turn => ({ name: turn.name, text: turn.text })) : [],
     serverNow: now(),
   };
+}
+
+const HAOLI_PINGZE = { A: '2仄4平6仄', B: '2平4仄6平' };
+
+function flipPattern(pattern) {
+  return pattern === 'A' ? 'B' : 'A';
+}
+
+function haoliExpected(room, lineNo) {
+  let key = room.patternBase || 'A';
+  let relation = null;
+  for (let n = 2; n <= lineNo; n += 1) {
+    relation = n % 2 === 0 ? '相对' : '相粘';
+    if (relation === '相对') key = flipPattern(key);
+  }
+  return { key, relation, text: HAOLI_PINGZE[key] };
 }
 
 function haoliCurrent(room) {
@@ -307,7 +310,7 @@ async function handleHaoli(req, res, url, parts) {
     if (activePlayers.length < 2) throw new GameError(400, 'too_few', '至少两个人才能开席。');
     room.order = activePlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
     room.phase = 'writing';
-    room.inspirations = haoliInspirations();
+    room.patternBase = crypto.randomInt(2) ? 'A' : 'B';
     room.rhyme = haoliRhyme();
     room.turns = [];
     room.turn = 0;
@@ -325,6 +328,9 @@ async function handleHaoli(req, res, url, parts) {
     const current = haoliCurrent(room);
     if (!current || current.id !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
     const text = cleanLine(body.text);
+    if ([...text].length !== 7) {
+      throw new GameError(400, 'seven_chars', '这一句要正好七个字。');
+    }
     room.turns.push({ playerId: player.id, name: player.name, text, at: now() });
     room.turn += 1;
     room.turnPos = (current.pos + 1) % Math.max(1, room.order.length);
