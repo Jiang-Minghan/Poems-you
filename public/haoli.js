@@ -1,4 +1,4 @@
-const RULES = "<h3>怎么玩</h3><p>席主开席，朋友凭邀请码入席；席主开始后本轮玩家固定，顺序按入席先后。</p><p>每人只看得见紧挨着自己的上一句；每句恰好七个字。</p><p>页面会提示这一句的平仄：首句为 2仄4平6仄 或 2平4仄6平，之后与上一句交替相对、相粘。</p><p>每人写满 4 句后结束，展示合诗；席主顺延给下一位，也可随时结束。</p>";
+const RULES = "<h3>怎么玩</h3><p>席主开席，朋友凭邀请码入席；席主开始后本轮玩家固定，顺序按入席先后。</p><p>每人只看得见紧挨着自己的上一句；每句恰好七个字。</p><p>起句时自己选择 2仄4平6仄 或 2平4仄6平；之后页面直接给出这一句的平仄。</p><p>每人写满 4 句后结束，展示合诗；席主顺延给下一位，也可随时结束。</p>";
 
 const app = {
   token: '',
@@ -228,9 +228,14 @@ function renderWriting(st) {
       ${st.rhyme ? `<p class="status">韵脚：${esc(st.rhyme)}</p>` : ''}
       ${st.needRhyme ? '<p class="status">此句需要押韵</p>' : ''}
       ${st.pingze ? `<p class="status">平仄：${esc(st.pingze)}</p>` : ''}
-      ${st.pingzeRelation ? `<p class="status">与上一句${esc(st.pingzeRelation)}</p>` : ''}
       ${st.previousText ? `<label>上一句</label><div class="prev">${esc(st.previousText)}</div>` : ''}
-      ${st.isMyTurn ? `
+      ${st.patternChoice ? `
+        <label>选择起句平仄</label>
+        <div class="row">
+          <button data-pattern="A">2仄4平6仄</button>
+          <button data-pattern="B">2平4仄6平</button>
+        </div>
+      ` : st.isMyTurn ? `
         <label for="line">你的这一句（七个字）</label>
         <input id="line" type="text" maxlength="7" placeholder="七个字" value="${esc(app.draft)}">
         <div class="row"><button class="primary" id="submit">落笔</button></div>
@@ -242,6 +247,9 @@ function renderWriting(st) {
         ${isHost ? `<button class="quiet" id="end">结束游戏</button>` : ''}
       </div>
     </section>`;
+  $('#app').querySelectorAll('[data-pattern]').forEach(btn => {
+    btn.addEventListener('click', () => act('pattern', { pattern: btn.dataset.pattern }));
+  });
   $('#submit')?.addEventListener('click', submitLine);
   $('#line')?.addEventListener('keydown', e => { if (e.key === 'Enter') submitLine(); });
   $('#line')?.addEventListener('input', e => { app.draft = e.target.value; });
@@ -249,7 +257,7 @@ function renderWriting(st) {
   $('#end')?.addEventListener('click', () => {
     if (confirm('现在就结束本局吗？')) act('end');
   });
-  if (st.isMyTurn) setTimeout(() => $('#line')?.focus({ preventScroll: true }), 60);
+  if (st.isMyTurn && !st.patternChoice) setTimeout(() => $('#line')?.focus({ preventScroll: true }), 60);
 }
 
 function submitLine() {

@@ -182,8 +182,15 @@ function haoliState(room, viewer) {
     currentPlayerId: currentId,
     isMyTurn: currentId === viewer.id,
     sentenceNo: currentId === viewer.id ? room.turns.length + 1 : null,
-    pingze: currentId === viewer.id ? haoliExpected(room, room.turns.length + 1).text : null,
-    pingzeRelation: currentId === viewer.id ? haoliExpected(room, room.turns.length + 1).relation : null,
+    patternChoice: currentId === viewer.id && room.turns.length === 0 && !room.patternBase
+      ? ['A', 'B']
+      : null,
+    pingze: currentId === viewer.id && haoliExpected(room, room.turns.length + 1)
+      ? haoliExpected(room, room.turns.length + 1).text
+      : null,
+    pingzeRelation: currentId === viewer.id && haoliExpected(room, room.turns.length + 1)
+      ? haoliExpected(room, room.turns.length + 1).relation
+      : null,
     rhyme: room.rhyme || null,
     needRhyme: currentId === viewer.id && room.turns.length % 2 === 1,
     previousText: previous && currentId === viewer.id ? previous.text : null,
@@ -201,7 +208,8 @@ function flipPattern(pattern) {
 }
 
 function haoliExpected(room, lineNo) {
-  let key = room.patternBase || 'A';
+  if (!room.patternBase) return null;
+  let key = room.patternBase;
   let relation = null;
   for (let n = 2; n <= lineNo; n += 1) {
     relation = n % 2 === 0 ? '相对' : '相粘';
@@ -310,12 +318,26 @@ async function handleHaoli(req, res, url, parts) {
     if (activePlayers.length < 2) throw new GameError(400, 'too_few', '至少两个人才能开席。');
     room.order = activePlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
     room.phase = 'writing';
-    room.patternBase = crypto.randomInt(2) ? 'A' : 'B';
+    room.patternBase = null;
     room.rhyme = haoliRhyme();
     room.turns = [];
     room.turn = 0;
     room.turnPos = 0;
     room.startedAt = now();
+    room.updatedAt = now();
+    return sendJson(res, 200, { state: haoliState(room, player) });
+  }
+
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'pattern' && method === 'POST') {
+    const room = requireRoom(haoliRooms, rest[1]);
+    const body = await readJson(req);
+    const player = requirePlayer(room, body.token);
+    if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
+    if (room.turns.length !== 0 || room.patternBase) throw new GameError(409, 'pattern_set', '起句平仄已经定了。');
+    const current = haoliCurrent(room);
+    if (!current || current.id !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
+    if (body.pattern !== 'A' && body.pattern !== 'B') throw new GameError(400, 'bad_pattern', '平仄选错了。');
+    room.patternBase = body.pattern;
     room.updatedAt = now();
     return sendJson(res, 200, { state: haoliState(room, player) });
   }
@@ -327,6 +349,9 @@ async function handleHaoli(req, res, url, parts) {
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
     const current = haoliCurrent(room);
     if (!current || current.id !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
+    if (!room.patternBase) {
+      throw new GameError(400, 'need_pattern', '先选一个起句平仄。');
+    }
     const text = cleanLine(body.text);
     if ([...text].length !== 7) {
       throw new GameError(400, 'seven_chars', '这一句要正好七个字。');
