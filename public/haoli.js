@@ -1,4 +1,4 @@
-const RULES = "<h3>怎么玩</h3><p>席主开席，朋友凭邀请码入席；席主开始后本轮玩家固定，顺序按入席先后。</p><p>每人只看得见紧挨着自己的上一句；每句恰好七个字。</p><p>起句时自己选择 2仄4平6仄 或 2平4仄6平；之后页面直接给出这一句的平仄。</p><p>每人写满 4 句后结束，展示合诗；席主顺延给下一位，也可随时结束。</p>";
+const RULES = "<h3>怎么玩</h3><p>席主开席，朋友凭邀请码入席；席主开始后本轮玩家固定，顺序按入席先后。</p><p>每人只看得见紧挨着自己的上一句。开局由第一位玩家选择七言、五言或自由字数。</p><p>七言时自己选择 2仄4平6仄 或 2平4仄6平，之后页面直接给出这一句的平仄；五言和自由字数不提示平仄。</p><p>每人写满 4 句后结束，展示合诗；席主顺延给下一位，也可随时结束。</p>";
 
 const app = {
   token: '',
@@ -229,9 +229,16 @@ function renderWriting(st) {
       ${st.needRhyme ? '<p class="status">此句需要押韵</p>' : ''}
       ${st.pingze ? `<p class="status">平仄：${esc(st.pingze)}</p>` : ''}
       ${st.previousText ? `<label>上一句</label><div class="prev">${esc(st.previousText)}</div>` : ''}
-      ${st.waitingForPattern ? '<p class="status">等第一位玩家选择起句平仄。</p>' : st.isMyTurn ? `
-        <label for="line">你的这一句（七个字）</label>
-        <input id="line" type="text" maxlength="7" placeholder="七个字" value="${esc(app.draft)}">
+      ${st.modeChoice ? `
+        <label>选择每句字数</label>
+        <div class="row">
+          <button data-mode="seven">七言</button>
+          <button data-mode="five">五言</button>
+          <button data-mode="free">自由字数</button>
+        </div>
+      ` : st.waitingForPattern ? '<p class="status">等第一位玩家选择起句平仄。</p>' : st.isMyTurn ? `
+        <label for="line">你的这一句（${st.lineMode === 'seven' ? '七个字' : st.lineMode === 'five' ? '五个字' : '自由字数'}）</label>
+        <input id="line" type="text" maxlength="${st.lineMode === 'seven' ? 7 : st.lineMode === 'five' ? 5 : 12}" placeholder="${st.lineMode === 'seven' ? '七个字' : st.lineMode === 'five' ? '五个字' : '不超过十二个字'}" value="${esc(app.draft)}">
         <div class="row"><button class="primary" id="submit">落笔</button></div>
       ` : `<p class="status">轮到 <b>${esc(current?.name || '')}</b> 写第 ${st.turn + 1} 句。</p>`}
       ${st.patternChoice ? `
@@ -248,6 +255,9 @@ function renderWriting(st) {
         ${isHost ? `<button class="quiet" id="end">结束游戏</button>` : ''}
       </div>
     </section>`;
+  $('#app').querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => act('mode', { mode: btn.dataset.mode }));
+  });
   $('#app').querySelectorAll('[data-pattern]').forEach(btn => {
     btn.addEventListener('click', () => act('pattern', { pattern: btn.dataset.pattern }));
   });

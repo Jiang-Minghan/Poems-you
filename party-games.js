@@ -182,14 +182,20 @@ function haoliState(room, viewer) {
     currentPlayerId: currentId,
     isMyTurn: currentId === viewer.id,
     sentenceNo: currentId === viewer.id ? room.turns.length + 1 : null,
-    patternChoice: viewer.id === rosterIds[0] && !room.patternBase && room.turns.length <= 1 && room.phase === 'writing'
+    lineMode: room.lineMode || null,
+    modeChoice: viewer.id === rosterIds[0] && !room.lineMode && room.turns.length === 0 && room.phase === 'writing'
+      ? ['seven', 'five', 'free']
+      : null,
+    patternChoice: room.lineMode === 'seven' && viewer.id === rosterIds[0] && !room.patternBase
+      && room.turns.length <= 1 && room.phase === 'writing'
       ? ['A', 'B']
       : null,
-    waitingForPattern: !room.patternBase && room.turns.length > 0 && currentId === viewer.id,
-    pingze: currentId === viewer.id && haoliExpected(room, room.turns.length + 1)
+    waitingForPattern: room.lineMode === 'seven' && !room.patternBase
+      && room.turns.length > 0 && currentId === viewer.id,
+    pingze: room.lineMode === 'seven' && currentId === viewer.id && haoliExpected(room, room.turns.length + 1)
       ? haoliExpected(room, room.turns.length + 1).text
       : null,
-    pingzeRelation: currentId === viewer.id && haoliExpected(room, room.turns.length + 1)
+    pingzeRelation: room.lineMode === 'seven' && currentId === viewer.id && haoliExpected(room, room.turns.length + 1)
       ? haoliExpected(room, room.turns.length + 1).relation
       : null,
     rhyme: room.rhyme || null,
@@ -320,6 +326,7 @@ async function handleHaoli(req, res, url, parts) {
     room.order = activePlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
     room.phase = 'writing';
     room.patternBase = null;
+    room.lineMode = null;
     room.rhyme = haoliRhyme();
     room.turns = [];
     room.turn = 0;
@@ -329,11 +336,27 @@ async function handleHaoli(req, res, url, parts) {
     return sendJson(res, 200, { state: haoliState(room, player) });
   }
 
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'mode' && method === 'POST') {
+    const room = requireRoom(haoliRooms, rest[1]);
+    const body = await readJson(req);
+    const player = requirePlayer(room, body.token);
+    if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
+    if (room.lineMode) throw new GameError(409, 'mode_set', '字数已经定了。');
+    if (room.turns.length !== 0 || room.order[0] !== player.id) {
+      throw new GameError(409, 'not_your_turn', '现在不能选字数。');
+    }
+    if (!['seven', 'five', 'free'].includes(body.mode)) throw new GameError(400, 'bad_mode', '字数选错了。');
+    room.lineMode = body.mode;
+    room.updatedAt = now();
+    return sendJson(res, 200, { state: haoliState(room, player) });
+  }
+
   if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'pattern' && method === 'POST') {
     const room = requireRoom(haoliRooms, rest[1]);
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
+    if (room.lineMode !== 'seven') throw new GameError(409, 'no_pingze', '这一局不提示平仄。');
     if (room.patternBase) throw new GameError(409, 'pattern_set', '起句平仄已经定了。');
     if (room.turns.length > 1 || room.order[0] !== player.id) {
       throw new GameError(409, 'not_your_turn', '现在不能选平仄。');
@@ -351,12 +374,19 @@ async function handleHaoli(req, res, url, parts) {
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
     const current = haoliCurrent(room);
     if (!current || current.id !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
-    if (!room.patternBase && room.turns.length > 0) {
+    if (!room.lineMode) {
+      throw new GameError(400, 'need_mode', '先选择每句的字数。');
+    }
+    if (room.lineMode === 'seven' && !room.patternBase && room.turns.length > 0) {
       throw new GameError(400, 'need_pattern', '先选一个起句平仄。');
     }
     const text = cleanLine(body.text);
-    if ([...text].length !== 7) {
+    const length = [...text].length;
+    if (room.lineMode === 'seven' && length !== 7) {
       throw new GameError(400, 'seven_chars', '这一句要正好七个字。');
+    }
+    if (room.lineMode === 'five' && length !== 5) {
+      throw new GameError(400, 'five_chars', '这一句要正好五个字。');
     }
     room.turns.push({ playerId: player.id, name: player.name, text, at: now() });
     room.turn += 1;
