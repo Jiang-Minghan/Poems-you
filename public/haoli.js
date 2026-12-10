@@ -288,7 +288,7 @@ function renderDone(st) {
     <section class="card">
       <h1>合诗已成</h1>
             <ul class="poem">
-        ${chainRows(st.chain).map(row => `<li class="couplet"><span>${row[0] ? `<b>${esc(row[0].name)}</b>：${esc(row[0].text)}` : ''}</span><span>${row[1] ? `<b>${esc(row[1].name)}</b>：${esc(row[1].text)}` : ''}</span></li>`).join('')}
+        ${st.chain.map(item => `<li><b>${esc(item.name)}</b>：${esc(item.text)}</li>`).join('')}
       </ul>
       <div class="row">
         ${isHost ? `<button class="primary" id="again">再来一局</button>` : ''}
@@ -301,19 +301,13 @@ function renderDone(st) {
   $('#copy')?.addEventListener('click', copyInvite);
 }
 
-function chainRows(chain) {
-  const rows = [];
-  for (let i = 0; i < chain.length; i += 2) rows.push(chain.slice(i, i + 2));
-  return rows;
-}
-
 function saveImage() {
   const st = app.state;
-  const rows = chainRows(st.chain).map(row => row.map(item => `${item.name}：${item.text}`));
+  const lines = st.chain.map(item => `${item.name}：${item.text}`);
   const W = 900;
   const PAD = 56;
   const lineH = 40;
-  const H = 230 + rows.length * lineH + 70;
+  const H = 230 + lines.length * lineH + 70;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -328,18 +322,13 @@ function saveImage() {
   ctx.fillText('诗之毫厘', PAD, 56);
   let y = 132;
   ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
-  const drawLine = (line, x) => {
-    if (!line) return;
+  for (const line of lines) {
     const idx = line.indexOf('：');
     ctx.fillStyle = '#8a5b50';
-    ctx.fillText(line.slice(0, idx + 1), x, y);
+    ctx.fillText(line.slice(0, idx + 1), PAD, y);
     const prefixWidth = ctx.measureText(line.slice(0, idx + 1)).width;
     ctx.fillStyle = '#3b2c27';
-    ctx.fillText(line.slice(idx + 1), x + prefixWidth, y);
-  };
-  for (const row of rows) {
-    drawLine(row[0], PAD);
-    drawLine(row[1], PAD + 400);
+    ctx.fillText(line.slice(idx + 1), PAD + prefixWidth, y);
     y += lineH;
   }
   ctx.fillStyle = '#6a5d58';
