@@ -278,7 +278,7 @@ function renderDone(st) {
     <section class="card">
       <h1>合诗已成</h1>
             <ul class="poem">
-        ${chainRows(st.chain).map(row => `<li>${row[0] ? `<b>${esc(row[0].name)}</b>：${esc(row[0].text)}` : ''}${row[1] ? `　<b>${esc(row[1].name)}</b>：${esc(row[1].text)}` : ''}</li>`).join('')}
+        ${chainRows(st.chain).map(row => `<li class="couplet"><span>${row[0] ? `<b>${esc(row[0].name)}</b>：${esc(row[0].text)}` : ''}</span><span>${row[1] ? `<b>${esc(row[1].name)}</b>：${esc(row[1].text)}` : ''}</span></li>`).join('')}
       </ul>
       <div class="row">
         ${isHost ? `<button class="primary" id="again">再来一局</button>` : ''}
@@ -299,11 +299,11 @@ function chainRows(chain) {
 
 function saveImage() {
   const st = app.state;
-  const lines = chainRows(st.chain).map(row => row.map(item => `${item.name}：${item.text}`).join('　'));
+  const rows = chainRows(st.chain).map(row => row.map(item => `${item.name}：${item.text}`));
   const W = 900;
   const PAD = 56;
   const lineH = 40;
-  const H = 230 + lines.length * lineH + 70;
+  const H = 230 + rows.length * lineH + 70;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -318,13 +318,18 @@ function saveImage() {
   ctx.fillText('诗之毫厘', PAD, 56);
   let y = 132;
   ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
-  for (const line of lines) {
+  const drawLine = (line, x) => {
+    if (!line) return;
     const idx = line.indexOf('：');
     ctx.fillStyle = '#8a5b50';
-    ctx.fillText(line.slice(0, idx + 1), PAD, y);
+    ctx.fillText(line.slice(0, idx + 1), x, y);
     const prefixWidth = ctx.measureText(line.slice(0, idx + 1)).width;
     ctx.fillStyle = '#3b2c27';
-    ctx.fillText(line.slice(idx + 1), PAD + prefixWidth, y);
+    ctx.fillText(line.slice(idx + 1), x + prefixWidth, y);
+  };
+  for (const row of rows) {
+    drawLine(row[0], PAD);
+    drawLine(row[1], PAD + 400);
     y += lineH;
   }
   ctx.fillStyle = '#6a5d58';
