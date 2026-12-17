@@ -81,7 +81,7 @@
       "name": "墨竹烟岚",
       "file": "mozhu.jpg",
       "label": "#eef1ee",
-      "theme": "#8fc3b8",
+      "theme": "#5f9b8a",
       "ink": "#243231",
       "accent": "#3f6f65"
     },
@@ -97,7 +97,7 @@
       "name": "胭脂旧梦",
       "file": "yanzhi.jpg",
       "label": "#3a1f1c",
-      "theme": "#8f2a2a",
+      "theme": "#9c2f2f",
       "ink": "#332522",
       "accent": "#8f3a34"
     },
@@ -105,7 +105,7 @@
       "name": "樱雪流金",
       "file": "yingxue.jpg",
       "label": "#5a2a30",
-      "theme": "#a84a4a",
+      "theme": "#c0504d",
       "ink": "#3a2d2c",
       "accent": "#a85058"
     },
@@ -121,7 +121,7 @@
       "name": "蓝鸢浮光",
       "file": "lanyuan.jpg",
       "label": "#263a52",
-      "theme": "#3f5f8f",
+      "theme": "#4d6fa8",
       "ink": "#283441",
       "accent": "#405f94"
     },
