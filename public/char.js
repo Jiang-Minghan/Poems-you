@@ -192,7 +192,7 @@ function renderHome() {
   const params = new URLSearchParams(location.search);
   $('#app').innerHTML = `
     <section class="card">
-      <h1>共写一字</h1>
+      <h1>诗联双壁</h1>
       <label for="name">雅号</label>
       <input id="name" type="text" maxlength="12" value="${esc(app.name || '')}" placeholder="留一个雅号">
       <div class="row"><button class="primary" id="create">开一席</button><button class="quiet" id="how">怎么玩</button></div>
@@ -345,7 +345,7 @@ function renderLobby(st) {
   const canStart = st.players.length === 2;
   $('#app').innerHTML = `
     <section class="card">
-      <h1>共写一字</h1>
+      <h1>诗联双壁</h1>
       <p>邀请码 <span class="code">${esc(st.code)}</span></p>
       <h2>席间</h2>
       <ul class="players">
@@ -408,7 +408,7 @@ function renderLobby(st) {
 
 function copyLink() {
   const link = `${location.origin}/char.html?room=${encodeURIComponent(app.code)}`;
-  navigator.clipboard?.writeText(`来玩「共写一字」：邀请码 ${app.code}\n${link}`)
+  navigator.clipboard?.writeText(`来玩「诗联双壁」：邀请码 ${app.code}\n${link}`)
     .then(() => { app.error = '链接已复制。'; render(); })
     .catch(() => { app.error = `邀请码：${app.code}`; render(); });
 }
@@ -432,7 +432,7 @@ function renderWriting(st) {
   const has = st.hasWritten;
   $('#app').innerHTML = `
     <section class="card">
-      <h1>共写一字</h1>
+      <h1>诗联双壁</h1>
       <p>与好友共写一个字：</p>
       <div class="theme-show">${esc(st.theme)}</div>
       <p class="status">席间：${st.players.map(p => `${p.name}${p.hasWritten ? '（已写好）' : ''}`).join('、')}</p>
@@ -511,7 +511,7 @@ function saveImage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `共写一字-${app.state.theme}.png`;
+    a.download = `诗联双壁-${app.state.theme}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
