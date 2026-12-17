@@ -335,6 +335,7 @@ function render() {
   if (!st) return;
   if (st.phase === 'lobby') return renderLobby(st);
   if (st.phase === 'writing') return renderWriting(st);
+  if (st.phase === 'ended') return renderEnded(st);
   return renderDone(st);
 }
 
@@ -354,7 +355,7 @@ function renderLobby(st) {
       <div class="row">
         ${isHost ? `<button class="primary" id="start" ${canStart ? '' : 'disabled'}>开始游戏</button>` : ''}
         <button class="quiet" id="copy">复制链接</button>
-        ${isHost ? '' : '<button class="quiet" id="leave">离席</button>'}
+        ${isHost ? '<button class="quiet" id="end">结束游戏</button>' : '<button class="quiet" id="leave">离席</button>'}
       </div>
       <p class="status">${st.players.length < 2 ? '还需一位朋友入席。' : '两位已经到齐。'}</p>
 
@@ -383,6 +384,7 @@ function renderLobby(st) {
 
   $('#start')?.addEventListener('click', () => act('start'));
   $('#copy')?.addEventListener('click', copyLink);
+  $('#end')?.addEventListener('click', endGame);
   $('#leave')?.addEventListener('click', leaveLobby);
   $('#reroll')?.addEventListener('click', () => act('theme', { mode: 'random' }));
   $('#use-theme')?.addEventListener('click', () => {
@@ -490,17 +492,53 @@ function renderDone(st) {
       <canvas class="preview" id="result"></canvas>
       <div class="row">
         <button class="primary" id="save">保存图片</button>
+        ${st.isHost ? '<button id="next">下一局</button><button class="quiet" id="end">结束游戏</button>' : ''}
         <button class="quiet" id="copy">复制链接</button>
       </div>
+      <p class="status">${st.isHost ? '可以开下一局，或结束游戏。' : '等席主开下一局或结束游戏。'}</p>
       <p class="error" id="error">${esc(app.error)}</p>
     </section>`;
   $('#save')?.addEventListener('click', saveImage);
+  $('#next')?.addEventListener('click', () => act('next'));
+  $('#end')?.addEventListener('click', endGame);
   $('#copy')?.addEventListener('click', copyLink);
   drawBoard($('#result'), {
     theme: st.theme,
     palette: paletteByName(st.palette),
     entries: st.entries,
   }).catch(err => { app.error = err.message || '图片生成失败'; render(); });
+}
+
+function endGame() {
+  if (confirm('结束游戏吗？')) act('end');
+}
+
+function renderEnded(st) {
+  const hasImage = Array.isArray(st.entries) && st.entries.length > 0;
+  $('#app').innerHTML = `
+    <section class="card">
+      <h1>诗联双壁</h1>
+      <p class="status">游戏已结束。</p>
+      ${hasImage ? `
+        <p>与好友共写一个字：</p>
+        <div class="theme-show">${esc(st.theme)}</div>
+        <canvas class="preview" id="result"></canvas>
+      ` : ''}
+      <div class="row">
+        ${hasImage ? '<button class="primary" id="save">保存图片</button>' : ''}
+        <button class="quiet" id="copy">复制链接</button>
+      </div>
+      <p class="error" id="error">${esc(app.error)}</p>
+    </section>`;
+  $('#save')?.addEventListener('click', saveImage);
+  $('#copy')?.addEventListener('click', copyLink);
+  if (hasImage) {
+    drawBoard($('#result'), {
+      theme: st.theme,
+      palette: paletteByName(st.palette),
+      entries: st.entries,
+    }).catch(err => { app.error = err.message || '图片生成失败'; render(); });
+  }
 }
 
 function saveImage() {

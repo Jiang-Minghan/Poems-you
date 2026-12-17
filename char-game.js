@@ -113,11 +113,9 @@ function publicPlayer(room, p) {
 
 function state(room, viewer) {
   const alive = activePlayers(room);
-  const entries = room.phase === 'done'
-    ? room.order.map(id => {
-      const p = room.players.find(x => x.id === id);
-      return { id, name: p ? p.name : '', text: room.contents[id] || '' };
-    })
+  const showEntries = room.phase === 'done' || room.phase === 'ended';
+  const entries = showEntries
+    ? (room.lastResult ? room.lastResult.entries : [])
     : [];
   return {
     game: 'char',
@@ -131,8 +129,8 @@ function state(room, viewer) {
       item.hasWritten = Boolean(room.contents[p.id]);
       return item;
     }),
-    theme: room.theme,
-    palette: room.palette,
+    theme: room.phase === 'ended' && room.lastResult ? room.lastResult.theme : room.theme,
+    palette: room.phase === 'ended' && room.lastResult ? room.lastResult.palette : room.palette,
     maxChars: MAX_CHARS,
     myContent: room.contents[viewer.id] || null,
     hasWritten: Boolean(room.contents[viewer.id]),
@@ -260,7 +258,41 @@ export async function handleCharGame(req, res, url) {
       if (activePlayers(room).every(p => room.contents[p.id])) {
         room.phase = 'done';
         room.finishedAt = now();
+        room.lastResult = {
+          theme: room.theme,
+          palette: room.palette,
+          entries: room.order.map(id => {
+            const p = room.players.find(x => x.id === id);
+            return { id, name: p ? p.name : '', text: room.contents[id] || '' };
+          }),
+        };
       }
+      room.updatedAt = now();
+      return sendJson(res, 200, { state: state(room, player) });
+    }
+
+    if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'next' && method === 'POST') {
+      const room = requireRoom(rest[1]);
+      const body = await readJson(req);
+      const player = requirePlayer(room, body.token);
+      requireHost(room, player);
+      if (room.phase !== 'done') throw new GameError(409, 'not_done', '这一局还没写完。');
+      room.phase = 'lobby';
+      room.theme = randomTheme(room.theme);
+      room.contents = {};
+      room.order = [];
+      room.lastResult = room.lastResult || null;
+      room.updatedAt = now();
+      return sendJson(res, 200, { state: state(room, player) });
+    }
+
+    if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'end' && method === 'POST') {
+      const room = requireRoom(rest[1]);
+      const body = await readJson(req);
+      const player = requirePlayer(room, body.token);
+      requireHost(room, player);
+      if (room.phase === 'ended') throw new GameError(409, 'ended', '已经结束了。');
+      room.phase = 'ended';
       room.updatedAt = now();
       return sendJson(res, 200, { state: state(room, player) });
     }
@@ -269,7 +301,7 @@ export async function handleCharGame(req, res, url) {
       const room = requireRoom(rest[1]);
       const body = await readJson(req);
       const player = requirePlayer(room, body.token);
-      if (room.phase !== 'lobby') throw new GameError(409, 'started', '已经开始了，不能离席。');
+      if (room.phase === 'writing' || room.phase === 'done') throw new GameError(409, 'started', '已经开始了，不能离席。');
       player.left = true;
       const alive = activePlayers(room);
       if (room.hostId === player.id) {
