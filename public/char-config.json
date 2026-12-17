@@ -2,31 +2,144 @@
   "width": 1280,
   "height": 1920,
   "maxChars": 160,
-  "upper": { "x": 130, "y": 190, "w": 1020, "h": 620 },
-  "lower": { "x": 130, "y": 1090, "w": 1020, "h": 620 },
-  "label": { "x": 110, "y": 953, "size": 52, "text": "与好友共写一个字：" },
-  "char": { "x": 985, "y": 953, "size": 300 },
-  "body": { "maxSize": 46, "minSize": 24, "lineHeight": 1.8 },
+  "upper": {
+    "x": 130,
+    "y": 190,
+    "w": 1020,
+    "h": 620
+  },
+  "lower": {
+    "x": 130,
+    "y": 1090,
+    "w": 1020,
+    "h": 620
+  },
+  "label": {
+    "x": 110,
+    "y": 953,
+    "size": 52,
+    "text": "与好友共写一个字："
+  },
+  "char": {
+    "x": 985,
+    "y": 953,
+    "size": 300
+  },
+  "body": {
+    "maxSize": 64,
+    "minSize": 24,
+    "lineHeight": 1.8
+  },
   "defaultPalette": "素白无尘",
   "sample": {
     "theme": "梦",
     "players": [
-      { "name": "乐天", "text": "君埋泉下泥销骨，我寄人间雪满头。" },
-      { "name": "微之", "text": "我今因病魂颠倒，唯梦闲人不梦君。" }
+      {
+        "name": "乐天",
+        "text": "君埋泉下泥销骨，我寄人间雪满头。"
+      },
+      {
+        "name": "微之",
+        "text": "我今因病魂颠倒，唯梦闲人不梦君。"
+      }
     ]
   },
   "palettes": [
-    { "name": "素白无尘", "file": "subai.jpg", "label": "#f4efe4", "theme": "#b23a2a", "ink": "#2e2724", "accent": "#8a3b30" },
-    { "name": "玄夜星垂", "file": "xuanye.jpg", "label": "#f3e7c8", "theme": "#e0b85c", "ink": "#2e2a24", "accent": "#8a6a2f" },
-    { "name": "古卷松风", "file": "gujuan.jpg", "label": "#f0e6d2", "theme": "#c9a06a", "ink": "#33291f", "accent": "#7a5b3a" },
-    { "name": "云山墨痕", "file": "yunshan.jpg", "label": "#eef2f4", "theme": "#86b6cf", "ink": "#24313a", "accent": "#3d6a85" },
-    { "name": "墨竹烟岚", "file": "mozhu.jpg", "label": "#eef1ee", "theme": "#8fc3b8", "ink": "#243231", "accent": "#3f6f65" },
-    { "name": "紫雾枫山", "file": "ziwu.jpg", "label": "#f2ebfa", "theme": "#d9b8f5", "ink": "#2f2a3d", "accent": "#7b5aa6" },
-    { "name": "胭脂旧梦", "file": "yanzhi.jpg", "label": "#3a1f1c", "theme": "#9c2f2f", "ink": "#332522", "accent": "#8f3a34" },
-    { "name": "樱雪流金", "file": "yingxue.jpg", "label": "#5a2a30", "theme": "#c0504d", "ink": "#3a2d2c", "accent": "#a85058" },
-    { "name": "苍苔金缕", "file": "cangtai.jpg", "label": "#f4f1dd", "theme": "#e3c96b", "ink": "#2d3322", "accent": "#5d6b34" },
-    { "name": "蓝鸢浮光", "file": "lanyuan.jpg", "label": "#263a52", "theme": "#4d6fa8", "ink": "#283441", "accent": "#405f94" },
-    { "name": "青碧素简", "file": "qingbi.jpg", "label": "#eef2ee", "theme": "#8fd0c4", "ink": "#24302f", "accent": "#3f726b" },
-    { "name": "青黛梅影", "file": "qingdai.jpg", "label": "#2f3a44", "theme": "#8c3c28", "ink": "#322c2a", "accent": "#7a3a2a" }
+    {
+      "name": "素白无尘",
+      "file": "subai.jpg",
+      "label": "#f4efe4",
+      "theme": "#b23a2a",
+      "ink": "#2e2724",
+      "accent": "#8a3b30"
+    },
+    {
+      "name": "玄夜星垂",
+      "file": "xuanye.jpg",
+      "label": "#f3e7c8",
+      "theme": "#e0b85c",
+      "ink": "#2e2a24",
+      "accent": "#8a6a2f"
+    },
+    {
+      "name": "古卷松风",
+      "file": "gujuan.jpg",
+      "label": "#f0e6d2",
+      "theme": "#c9a06a",
+      "ink": "#33291f",
+      "accent": "#7a5b3a"
+    },
+    {
+      "name": "云山墨痕",
+      "file": "yunshan.jpg",
+      "label": "#eef2f4",
+      "theme": "#86b6cf",
+      "ink": "#24313a",
+      "accent": "#3d6a85"
+    },
+    {
+      "name": "墨竹烟岚",
+      "file": "mozhu.jpg",
+      "label": "#eef1ee",
+      "theme": "#8fc3b8",
+      "ink": "#243231",
+      "accent": "#3f6f65"
+    },
+    {
+      "name": "紫雾枫山",
+      "file": "ziwu.jpg",
+      "label": "#f2ebfa",
+      "theme": "#d9b8f5",
+      "ink": "#2f2a3d",
+      "accent": "#7b5aa6"
+    },
+    {
+      "name": "胭脂旧梦",
+      "file": "yanzhi.jpg",
+      "label": "#3a1f1c",
+      "theme": "#9c2f2f",
+      "ink": "#332522",
+      "accent": "#8f3a34"
+    },
+    {
+      "name": "樱雪流金",
+      "file": "yingxue.jpg",
+      "label": "#5a2a30",
+      "theme": "#c0504d",
+      "ink": "#3a2d2c",
+      "accent": "#a85058"
+    },
+    {
+      "name": "苍苔金缕",
+      "file": "cangtai.jpg",
+      "label": "#f4f1dd",
+      "theme": "#e3c96b",
+      "ink": "#2d3322",
+      "accent": "#5d6b34"
+    },
+    {
+      "name": "蓝鸢浮光",
+      "file": "lanyuan.jpg",
+      "label": "#263a52",
+      "theme": "#4d6fa8",
+      "ink": "#283441",
+      "accent": "#405f94"
+    },
+    {
+      "name": "青碧素简",
+      "file": "qingbi.jpg",
+      "label": "#eef2ee",
+      "theme": "#8fd0c4",
+      "ink": "#24302f",
+      "accent": "#3f726b"
+    },
+    {
+      "name": "青黛梅影",
+      "file": "qingdai.jpg",
+      "label": "#2f3a44",
+      "theme": "#8c3c28",
+      "ink": "#322c2a",
+      "accent": "#7a3a2a"
+    }
   ]
 }

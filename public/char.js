@@ -93,22 +93,35 @@ function wrapText(ctx, text, width) {
 function drawEntry(ctx, box, entry, palette) {
   const c = app.cfg;
   const body = c.body;
-  let size = body.maxSize;
+  let size = body.minSize;
   let lines = [];
   let lineHeight = 0;
   let nameSize = 0;
-  for (;;) {
-    ctx.font = `${size}px HuiwenMincho`;
-    const content = wrapText(ctx, entry.text, box.w);
-    const lh = Math.round(size * body.lineHeight);
-    const total = (1 + content.length) * lh;
-    nameSize = Math.round(size * 0.92);
-    if (total <= box.h || size <= body.minSize) {
+  try {
+    for (let s = body.maxSize; s >= body.minSize; s -= 2) {
+      ctx.font = `${s}px HuiwenMincho`;
+      const content = wrapText(ctx, entry.text, box.w);
+      const lh = Math.round(s * body.lineHeight);
+      const total = (1 + content.length) * lh;
+      const lastLen = content.length ? [...content[content.length - 1]].length : 0;
+      const orphan = content.length > 1 && lastLen <= 2 && s > body.minSize;
+      if (total > box.h || orphan) continue;
+      size = s;
       lines = content;
       lineHeight = lh;
-      break;
+      nameSize = Math.round(s * 0.92);
+      throw { done: true };
     }
-    size -= 2;
+  } catch (e) {
+    if (!e || !e.done) throw e;
+  }
+  if (!lines.length) {
+    // 最小字号兜底
+    size = body.minSize;
+    ctx.font = `${size}px HuiwenMincho`;
+    lines = wrapText(ctx, entry.text, box.w);
+    lineHeight = Math.round(size * body.lineHeight);
+    nameSize = Math.round(size * 0.92);
   }
   const total = (1 + lines.length) * lineHeight;
   const top = box.y + Math.max(0, Math.round((box.h - total) / 2));
