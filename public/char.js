@@ -264,6 +264,7 @@ function enter(data) {
   app.code = data.state.code;
   app.state = data.state;
   app.error = '';
+  app.sig = stateSignature(app.state);
   history.replaceState({}, '', `/?room=${encodeURIComponent(app.code)}`);
   render();
   clearInterval(app.timer);
@@ -277,6 +278,9 @@ async function refresh() {
   try {
     const data = await api(`/api/char/rooms/${encodeURIComponent(app.code)}?token=${encodeURIComponent(app.token)}`);
     app.state = data.state;
+    const sig = stateSignature(app.state);
+    if (sig === app.sig) return;
+    app.sig = sig;
     render();
   } catch (err) {
     if (/不在了|不在这一席/.test(err.message)) {
@@ -298,6 +302,13 @@ async function act(action, body = {}) {
     });
     app.state = data.state;
     app.error = '';
+    if (action === 'theme') {
+      app.sig = stateSignature(app.state);
+      const el = $('#theme-show');
+      if (el) el.textContent = app.state.theme;
+      return;
+    }
+    app.sig = stateSignature(app.state);
     render();
   } catch (err) {
     app.error = err.message;
@@ -305,6 +316,18 @@ async function act(action, body = {}) {
   } finally {
     app.busy = false;
   }
+}
+
+function stateSignature(st) {
+  if (st.phase === 'lobby') {
+    return JSON.stringify([st.phase, st.code, st.palette, st.theme, st.hostId, st.isHost,
+      st.players.map(p => [p.id, p.name, p.isHost])]);
+  }
+  if (st.phase === 'writing') {
+    return JSON.stringify([st.phase, st.code, st.theme, st.palette,
+      st.players.map(p => [p.id, p.hasWritten]), st.hasWritten, st.waitingFor, st.maxChars]);
+  }
+  return JSON.stringify([st.phase, st.code, st.theme, st.palette, st.entries]);
 }
 
 function render() {
@@ -370,7 +393,7 @@ function renderLobby(st) {
   $('#palette')?.addEventListener('change', event => act('palette', { palette: event.target.value }));
 
   const canvas = $('#preview');
-  const key = `${st.palette}|${st.theme}|${app.cfg.maxChars}`;
+  const key = `${st.palette}|${app.cfg.maxChars}`;
   if (canvas && (key !== previewKey || !canvas.dataset.painted)) {
     previewKey = key;
     const target = canvas;
