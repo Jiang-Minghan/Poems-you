@@ -360,8 +360,9 @@ function renderLobby(st) {
       <p class="status">${st.players.length < 2 ? '还需一位朋友入席。' : '两位已经到齐。'}</p>
 
       <h2>主题字</h2>
+      <p class="status">本轮由 ${esc(st.chooserName || '')} 选主题字与配色。</p>
       <div class="theme-show" id="theme-show">${esc(st.theme)}</div>
-      ${isHost ? `
+      ${st.isChooser ? `
         <div class="row">
           <button id="reroll">换一个</button>
           <input id="theme-input" type="text" maxlength="1" placeholder="指定一个字" style="width:110px;height:42px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:16px">
@@ -370,7 +371,7 @@ function renderLobby(st) {
       ` : ''}
 
       <h2>配色</h2>
-      ${isHost ? `
+      ${st.isChooser ? `
         <select id="palette">
           ${app.cfg.palettes.map(p => `<option value="${esc(p.name)}" ${p.name === st.palette ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
         </select>

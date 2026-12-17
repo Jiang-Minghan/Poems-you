@@ -124,6 +124,9 @@ function state(room, viewer) {
     hostId: room.hostId,
     hostName: (room.players.find(p => p.id === room.hostId) || {}).name || '',
     isHost: room.hostId === viewer.id,
+    chooserId: room.chooserId,
+    chooserName: (room.players.find(p => p.id === room.chooserId) || {}).name || '',
+    isChooser: room.chooserId === viewer.id,
     players: alive.map(p => {
       const item = publicPlayer(room, p);
       item.hasWritten = Boolean(room.contents[p.id]);
@@ -157,6 +160,7 @@ export async function handleCharGame(req, res, url) {
       const room = {
         code,
         hostId: player.id,
+        chooserId: player.id,
         phase: 'lobby',
         players: [player],
         theme: randomTheme(),
@@ -200,7 +204,7 @@ export async function handleCharGame(req, res, url) {
       const room = requireRoom(rest[1]);
       const body = await readJson(req);
       const player = requirePlayer(room, body.token);
-      requireHost(room, player);
+      if (room.chooserId !== player.id) throw new GameError(403, 'not_chooser', '这一局由另一位来选主题字。');
       if (room.phase !== 'lobby') throw new GameError(409, 'started', '开局后不能再换主题字。');
       if (body.mode === 'random') {
         room.theme = randomTheme(room.theme);
@@ -221,7 +225,7 @@ export async function handleCharGame(req, res, url) {
       const room = requireRoom(rest[1]);
       const body = await readJson(req);
       const player = requirePlayer(room, body.token);
-      requireHost(room, player);
+      if (room.chooserId !== player.id) throw new GameError(403, 'not_chooser', '这一局由另一位来选配色。');
       if (room.phase !== 'lobby') throw new GameError(409, 'started', '开局后不能再换配色。');
       const palette = CONFIG.palettes.find(p => p.name === body.palette);
       if (!palette) throw new GameError(400, 'bad_palette', '没有这个配色。');
@@ -281,7 +285,9 @@ export async function handleCharGame(req, res, url) {
       room.theme = randomTheme(room.theme);
       room.contents = {};
       room.order = [];
-      room.lastResult = room.lastResult || null;
+      const alive = activePlayers(room).slice().sort((a, b) => a.joinedAt - b.joinedAt);
+      const nextChooser = alive.find(p => p.id !== room.chooserId) || alive[0];
+      if (nextChooser) room.chooserId = nextChooser.id;
       room.updatedAt = now();
       return sendJson(res, 200, { state: state(room, player) });
     }
@@ -306,6 +312,9 @@ export async function handleCharGame(req, res, url) {
       const alive = activePlayers(room);
       if (room.hostId === player.id) {
         room.hostId = alive.length ? alive[0].id : null;
+      }
+      if (room.chooserId === player.id && alive.length) {
+        room.chooserId = alive[0].id;
       }
       if (!alive.length) {
         rooms.delete(room.code);
