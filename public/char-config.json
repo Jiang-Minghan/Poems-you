@@ -57,7 +57,7 @@
       "name": "玄夜星垂",
       "file": "xuanye.jpg",
       "label": "#f3e7c8",
-      "theme": "#e0b85c",
+      "theme": "#c94a3a",
       "ink": "#2e2a24",
       "accent": "#8a6a2f"
     },
@@ -73,7 +73,7 @@
       "name": "云山墨痕",
       "file": "yunshan.jpg",
       "label": "#eef2f4",
-      "theme": "#86b6cf",
+      "theme": "#5f93b0",
       "ink": "#24313a",
       "accent": "#3d6a85"
     },
@@ -97,7 +97,7 @@
       "name": "胭脂旧梦",
       "file": "yanzhi.jpg",
       "label": "#3a1f1c",
-      "theme": "#9c2f2f",
+      "theme": "#8f2a2a",
       "ink": "#332522",
       "accent": "#8f3a34"
     },
@@ -105,7 +105,7 @@
       "name": "樱雪流金",
       "file": "yingxue.jpg",
       "label": "#5a2a30",
-      "theme": "#c0504d",
+      "theme": "#a84a4a",
       "ink": "#3a2d2c",
       "accent": "#a85058"
     },
@@ -121,7 +121,7 @@
       "name": "蓝鸢浮光",
       "file": "lanyuan.jpg",
       "label": "#263a52",
-      "theme": "#4d6fa8",
+      "theme": "#3f5f8f",
       "ink": "#283441",
       "accent": "#405f94"
     },
@@ -137,7 +137,7 @@
       "name": "青黛梅影",
       "file": "qingdai.jpg",
       "label": "#2f3a44",
-      "theme": "#8c3c28",
+      "theme": "#7d3222",
       "ink": "#322c2a",
       "accent": "#7a3a2a"
     }

@@ -141,12 +141,13 @@ function drawEntry(ctx, box, entry, palette) {
   return lines.length;
 }
 
-async function drawBoard(canvas, { theme, palette, entries }) {
+async function drawBoard(canvas, { theme, palette, entries, scale = 1 }) {
   await initReady();
   const c = app.cfg;
-  canvas.width = c.width;
-  canvas.height = c.height;
+  canvas.width = Math.round(c.width * scale);
+  canvas.height = Math.round(c.height * scale);
   const ctx = canvas.getContext('2d');
+  if (scale !== 1) ctx.scale(scale, scale);
   const img = await loadImage('/char-templates/' + palette.file);
   ctx.drawImage(img, 0, 0, c.width, c.height);
 
@@ -272,6 +273,7 @@ function enter(data) {
 async function refresh() {
   if (!app.code) return;
   if (document.activeElement?.id === 'content' || document.activeElement?.id === 'theme-input') return;
+  if (document.activeElement?.tagName === 'SELECT') return;
   try {
     const data = await api(`/api/char/rooms/${encodeURIComponent(app.code)}?token=${encodeURIComponent(app.token)}`);
     app.state = data.state;
@@ -367,14 +369,17 @@ function renderLobby(st) {
   });
   $('#palette')?.addEventListener('change', event => act('palette', { palette: event.target.value }));
 
+  const canvas = $('#preview');
   const key = `${st.palette}|${st.theme}|${app.cfg.maxChars}`;
-  if (key !== previewKey) {
+  if (canvas && (key !== previewKey || !canvas.dataset.painted)) {
     previewKey = key;
-    drawBoard($('#preview'), {
+    const target = canvas;
+    drawBoard(target, {
       theme: app.cfg.sample.theme,
       palette: paletteByName(st.palette),
       entries: app.cfg.sample.players,
-    }).catch(() => {});
+      scale: 0.5,
+    }).then(() => { target.dataset.painted = '1'; }).catch(() => {});
   }
 }
 
