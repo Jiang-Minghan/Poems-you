@@ -18,6 +18,10 @@ const TIERS = {
 const POEM_MAP = LIB_POEM_MAP;
 const POOL = [...TIERS.core, ...TIERS.medium, ...TIERS.advanced];
 const tierOf = new Map();
+const RECENT_POEM = new Set();
+const RECENT_LINES = new Set();
+let RECENT_POEM_HIT = 0;
+let RECENT_LINE_HIT = 0;
 for (const tier of ['core', 'medium', 'advanced']) {
   for (const line of TIERS[tier]) if (!tierOf.has(line)) tierOf.set(line, tier);
 }
@@ -135,6 +139,8 @@ function layoutOnce() {
     let bestCand = null;
     let bestScore = -1;
     let ties = 0;
+    RECENT_POEM_HIT = 0;
+    RECENT_LINE_HIT = 0;
     const seen = new Set();
     for (const [key, ch] of cells) {
       const [r, c] = key.split(',').map(Number);
@@ -146,6 +152,8 @@ function layoutOnce() {
           const tier = tierOf.get(text);
           if (!tier || counts[tier] >= QUOTAS[tier]) continue;
           if ((poemCounts.get(poemOf(text)) || 0) >= 2) continue;
+          if (RECENT_POEM.has(poemOf(text)) && RECENT_POEM_HIT === 0) { RECENT_POEM_HIT = 1; continue; }
+          if (RECENT_LINES.has(text) && RECENT_LINE_HIT === 0) { RECENT_LINE_HIT = 1; continue; }
           for (const dir of ['h', 'v']) {
             const nr = dir === 'v' ? r - j : r;
             const nc = dir === 'h' ? c - j : c;
@@ -172,7 +180,7 @@ function layoutOnce() {
               nMinC = Math.min(nMinC, cc); nMaxC = Math.max(nMaxC, cc);
             }
             if (nMaxR - nMinR + 1 > SIZE || nMaxC - nMinC + 1 > SIZE) continue;
-            const score = overlap * 3 + fresh;
+            const score = overlap + fresh;
             if (score > bestScore) {
               bestScore = score;
               bestCand = { text, dir, r: nr, c: nc, overlap, fresh };
@@ -210,6 +218,15 @@ function generateLayout() {
       best = candidate;
     }
     if (candShort === 0) break;
+  }
+  if (best) {
+    for (const line of best.lines) {
+      const key = POEM_MAP[line.text] || line.text;
+      RECENT_POEM.add(key);
+      RECENT_LINES.add(line.text);
+    }
+    if (RECENT_POEM.size > 60) { const it = RECENT_POEM.values(); for (let i = 0; i < 20; i++) { const v = it.next().value; if (v === undefined) break; RECENT_POEM.delete(v); } }
+    if (RECENT_LINES.size > 300) { const it = RECENT_LINES.values(); for (let i = 0; i < 100; i++) { const v = it.next().value; if (v === undefined) break; RECENT_LINES.delete(v); } }
   }
   return best;
 }
