@@ -248,16 +248,23 @@ function buildPuzzle() {
     }
   }
 
-  // 在保证唯一的前提下，每句再加 2-3 个提示字（同时保留至少一个空位）
+  // 在保证唯一的前提下，把提示字补到整盘约 35%（每句保留至少一个空位），避免过多或过少
+  const totalCells = cellMap.size;
+  const targetGiven = Math.round(totalCells * 0.35);
+  const spare = [];
   for (const line of placed) {
     const keys = line.coords.map(([r, c]) => `${r},${c}`);
     const free = keys.filter(k => !given.get(k));
-    if (free.length <= 1) continue;
-    const extra = Math.min(free.length - 1, 2 + crypto.randomInt(2));
-    for (let i = 0; i < extra; i += 1) {
-      const idx = crypto.randomInt(free.length);
-      given.set(free.splice(idx, 1)[0], true);
-    }
+    if (free.length > 1) spare.push({ keys: free.slice() });
+  }
+  while (given.size < targetGiven && spare.length) {
+    const idx = crypto.randomInt(spare.length);
+    const entry = spare[idx];
+    if (entry.keys.length <= 1) { spare.splice(idx, 1); continue; }
+    const pick = crypto.randomInt(entry.keys.length);
+    const key = entry.keys.splice(pick, 1)[0];
+    if (!given.get(key)) given.set(key, true);
+    if (entry.keys.length <= 1) spare.splice(idx, 1);
   }
 
   const cellsOut = [];
