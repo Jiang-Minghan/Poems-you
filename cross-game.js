@@ -327,7 +327,8 @@ function buildPuzzle() {
     given,
     guesses: 0,
     wrong: 0,
-    filled: new Set(), // keys of cells revealed by guesses
+    filled: new Set(), // keys of cells revealed on the board
+    solved: new Set(), // keys of cells actually guessed by the player
     finished: false,
     gaveUp: false,
     startedAt: Date.now(),
@@ -364,9 +365,10 @@ function stateOf(puzzle, extra = {}) {
     fillRate: blankKeys.length ? solved / blankKeys.length : 1,
     guesses: puzzle.guesses,
     wrong: puzzle.wrong,
+    // 只记录玩家猜出的格子；放弃后揭示的答案不算进填出率
     puzzle: {
       given: [...puzzle.given.keys()].filter(k => puzzle.given.get(k)),
-      solved: [...puzzle.filled],
+      solved: [...puzzle.solved],
     },
     finished: puzzle.finished,
     gaveUp: puzzle.gaveUp,
@@ -428,7 +430,7 @@ export async function handleCrossGame(req, res, url) {
       } else if (entry.filled) {
         message = '这一句已经填过了。';
       } else {
-        for (const [r, c] of entry.coords) puzzle.filled.add(`${r},${c}`);
+        for (const [r, c] of entry.coords) { puzzle.filled.add(`${r},${c}`); puzzle.solved.add(`${r},${c}`); }
         entry.filled = true;
         correct = true;
         message = '填上了：' + entry.text + (entry.text !== text ? '（已按原句更正）' : '');

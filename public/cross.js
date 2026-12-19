@@ -104,6 +104,18 @@ function cellClass(cell, st) {
   return 'filled';
 }
 
+// 已放弃时：猜中的字符（不含预先给出的字）占空格比例
+function guessedRate(st) {
+  if (!st) return 0;
+  if (!st.gaveUp) return st.fillRate || 0;
+  const solved = st.puzzle?.solved;
+  const given = st.puzzle?.given;
+  if (!Array.isArray(solved) || !Array.isArray(given)) return 0;
+  const guessed = solved.filter(k => !given.includes(k)).length;
+  const blanks = st.blankCount || 0;
+  return blanks ? guessed / blanks : 0;
+}
+
 function renderBoard(st) {
   const available = Math.min(window.innerWidth - 64, 760);
   const cell = Math.max(16, Math.floor((available - (st.cols - 1) * 3) / st.cols));
@@ -204,17 +216,7 @@ async function endGame() {
 }
 
 function rateOf(st) {
-  if (!st) return 0;
-  if (st.gaveUp) {
-    const solved = st.puzzle?.solved;
-    const given = st.puzzle?.given;
-    if (Array.isArray(solved) && Array.isArray(given)) {
-      const guessed = solved.filter(k => !given.includes(k)).length;
-      return st.blankCount ? guessed / st.blankCount : 0;
-    }
-    return 0;
-  }
-  return st.fillRate || 0;
+  return guessedRate(st);
 }
 
 function renderResults() {
