@@ -364,6 +364,10 @@ function stateOf(puzzle, extra = {}) {
     fillRate: blankKeys.length ? solved / blankKeys.length : 1,
     guesses: puzzle.guesses,
     wrong: puzzle.wrong,
+    puzzle: {
+      given: [...puzzle.given.keys()].filter(k => puzzle.given.get(k)),
+      solved: [...puzzle.filled],
+    },
     finished: puzzle.finished,
     gaveUp: puzzle.gaveUp,
     answers: puzzle.finished ? puzzle.entries.map(e => ({ text: e.text, filled: e.filled })) : null,

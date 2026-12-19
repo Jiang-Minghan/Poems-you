@@ -92,11 +92,23 @@ function renderIntro() {
   $('#start').addEventListener('click', () => startRound('start'));
 }
 
+// 已放弃时：猜中的格子与放弃后揭示的答案用不同样式区分
+function cellClass(cell, st) {
+  if (cell.given) return 'given';
+  if (!cell.filled) return 'blank';
+  if (st.gaveUp) {
+    const key = `${cell.r},${cell.c}`;
+    const solved = st.puzzle?.solved?.includes(key);
+    return solved ? 'filled' : 'revealed';
+  }
+  return 'filled';
+}
+
 function renderBoard(st) {
   const available = Math.min(window.innerWidth - 64, 760);
   const cell = Math.max(16, Math.floor((available - (st.cols - 1) * 3) / st.cols));
   const cells = st.cells.map(cell => {
-    const cls = cell.given ? 'given' : cell.filled ? 'filled' : 'blank';
+    const cls = cellClass(cell, st);
     return `<div class="cell ${cls}" style="grid-row:${cell.r + 1};grid-column:${cell.c + 1}">${esc(cell.ch)}</div>`;
   }).join('');
   return `<div class="board-wrap"><div class="board" style="--cell:${cell}px;grid-template-columns:repeat(${st.cols}, var(--cell));grid-auto-rows:var(--cell)">${cells}</div></div>`;
@@ -191,9 +203,23 @@ async function endGame() {
   render();
 }
 
+function rateOf(st) {
+  if (!st) return 0;
+  if (st.gaveUp) {
+    const solved = st.puzzle?.solved;
+    const given = st.puzzle?.given;
+    if (Array.isArray(solved) && Array.isArray(given)) {
+      const guessed = solved.filter(k => !given.includes(k)).length;
+      return st.blankCount ? guessed / st.blankCount : 0;
+    }
+    return 0;
+  }
+  return st.fillRate || 0;
+}
+
 function renderResults() {
   const st = app.state;
-  const rate = Math.round((st.fillRate || 0) * 100);
+  const rate = Math.round(rateOf(st) * 100);
   $('#app').innerHTML = `
     <section class="card">
       <h1>本局结果</h1>
@@ -240,19 +266,22 @@ function drawResult(canvas, st) {
   for (const c of st.cells) {
     const x = gx + c.c * (cell + gap);
     const y = gy + c.r * (cell + gap);
-    if (c.given) {
+    const state = cellClass(c, st);
+    if (state === 'given') {
       ctx.fillStyle = '#e6d8d1';
-    } else if (c.filled) {
+    } else if (state === 'filled') {
       ctx.fillStyle = '#fbf6f2';
+    } else if (state === 'revealed') {
+      ctx.fillStyle = '#8a5b50';
     } else {
       ctx.fillStyle = '#f5ece7';
     }
     ctx.fillRect(x, y, cell, cell);
-    if (c.given || c.filled) {
-      ctx.strokeStyle = '#cbb9b1';
+    if (state === 'given' || state === 'filled' || state === 'revealed') {
+      ctx.strokeStyle = state === 'revealed' ? '#8a5b50' : '#cbb9b1';
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
-      ctx.fillStyle = c.given ? '#3b2c27' : '#8a5b50';
+      ctx.fillStyle = state === 'revealed' ? '#fff' : (state === 'given' ? '#3b2c27' : '#8a5b50');
       ctx.font = `600 ${Math.round(cell * 0.62)}px "Songti SC", "Noto Serif SC", serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -268,7 +297,7 @@ function drawResult(canvas, st) {
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  const rate = Math.round((st.fillRate || 0) * 100);
+  const rate = Math.round(rateOf(st) * 100);
   ctx.fillStyle = '#6a5d58';
   ctx.font = '24px system-ui, "PingFang SC", sans-serif';
   ctx.fillText(`填出率 ${rate}% · 猜测 ${st.guesses} 次 · 错 ${st.wrong} 次${st.gaveUp ? ' · 已放弃' : ''}`, PAD, H - 92);
