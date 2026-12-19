@@ -46,7 +46,7 @@
     .status { font-size: 12px; color: var(--soft); margin: 6px 0 0; }
     .error { color: #a3493f; font-size: 12px; min-height: 18px; margin-top: 6px; }
     .ok { color: var(--ok); font-size: 12px; min-height: 18px; margin-top: 6px; }
-    .board-wrap { overflow: auto; padding: 6px 0; }
+    .board-wrap { overflow: auto; padding: 6px 0; -webkit-overflow-scrolling: touch; }
     .board {
       display: grid; gap: 3px; justify-content: center; margin: 0 auto; width: max-content;
     }
@@ -62,7 +62,7 @@
     .answers { font-size: 12.5px; color: var(--soft); margin: 6px 0 0; padding-left: 18px; }
     .preview { width: 100%; max-width: 760px; border-radius: 10px; display: block; margin: 8px auto 0; box-shadow: 0 14px 36px -24px rgba(40,30,26,0.6); }
     .foot { text-align: center; color: var(--soft); font-size: 11px; margin-top: 20px; }
-    @media (max-width: 520px) { .cell { width: 27px; height: 27px; font-size: 16px; } }
+    @media (max-width: 520px) { .cell { width: 27px; height: 27px; font-size: 16px; } .board-wrap { margin: 0 -8px; padding: 6px 8px; } }
   </style>
 </head>
 <body>
