@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3e9e3">
+  <title>诗在必得 · 诗光与你</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --paper: #f5ece7; --paper2: #efe3dd; --ink: #3b2c27; --soft: #6a5d58;
+      --accent: #8a5b50; --line: #ddd4d0; --ok: #4f7568;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--paper); color: var(--ink);
+      font-family: "Songti SC", "Noto Serif SC", serif; line-height: 1.7;
+      min-height: 100dvh; padding: 24px 16px 56px;
+    }
+    .wrap { width: min(100%, 900px); margin: 0 auto; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .brand { letter-spacing: 0.14em; font-size: 17px; }
+    .brand small { display: block; font-family: system-ui, sans-serif; font-size: 8px; letter-spacing: 0.28em; color: var(--soft); }
+    a { color: var(--accent); }
+    .card {
+      background: #fbf6f2; border: 1px solid var(--line); border-radius: 14px;
+      padding: clamp(18px, 4vw, 28px); margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(22px, 4vw, 30px); margin: 0 0 6px; letter-spacing: 0.08em; }
+    h2 { font-size: 15px; margin: 16px 0 8px; letter-spacing: 0.08em; }
+    label { display: block; font-size: 11px; color: var(--soft); margin: 12px 0 4px; letter-spacing: 0.06em; }
+    input[type=text] {
+      width: 100%; height: 44px; padding: 0 12px; font-size: 16px;
+      border: 1px solid var(--line); border-radius: 9px; background: #fff;
+      font-family: inherit; color: inherit;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    button {
+      height: 42px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--line);
+      background: var(--paper2); color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button.quiet { background: transparent; }
+    .status { font-size: 12px; color: var(--soft); margin: 6px 0 0; }
+    .error { color: #a3493f; font-size: 12px; min-height: 18px; margin-top: 6px; }
+    .ok { color: var(--ok); font-size: 12px; min-height: 18px; margin-top: 6px; }
+    .board-wrap { overflow: auto; padding: 6px 0; }
+    .board {
+      display: grid; gap: 3px; justify-content: center; margin: 0 auto; width: max-content;
+    }
+    .cell {
+      width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+      font-size: 19px; border-radius: 4px; user-select: none;
+    }
+    .cell.given { background: #efe3dd; border: 1px solid #d7c8c1; color: var(--ink); font-weight: 600; }
+    .cell.filled { background: #fbf6f2; border: 1px solid #cbb9b1; color: var(--accent); }
+    .cell.blank { border: 1px dashed #c7b6ae; background: transparent; color: transparent; }
+    .stats { font-size: 13px; color: var(--soft); margin-top: 8px; }
+    .answers { font-size: 12.5px; color: var(--soft); margin: 6px 0 0; padding-left: 18px; }
+    .preview { width: 100%; max-width: 760px; border-radius: 10px; display: block; margin: 8px auto 0; box-shadow: 0 14px 36px -24px rgba(40,30,26,0.6); }
+    .foot { text-align: center; color: var(--soft); font-size: 11px; margin-top: 20px; }
+    @media (max-width: 520px) { .cell { width: 27px; height: 27px; font-size: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">诗在必得<small>POEMS &amp; YOU</small></div>
+      <a href="/">回主页</a>
+    </div>
+    <main id="app"></main>
+    <p class="foot">诗光与你 · 同席成诗</p>
+  </div>
+  <script type="module" src="/cross.js?v=20261219"></script>
+</body>
+</html>

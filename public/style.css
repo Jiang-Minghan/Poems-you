@@ -2345,13 +2345,14 @@ body.palette-shift .color-veil { animation: veil 820ms ease; }
 
 .more-games {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 10px;
   margin: 16px 0 0;
   max-width: 620px;
 }
 .more-games a {
-  flex: 1 1 0;
+  flex: 1 1 calc(50% - 5px);
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;

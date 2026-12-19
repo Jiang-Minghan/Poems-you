@@ -9,6 +9,7 @@ COPY package.json ./
 COPY server.js ./
 COPY party-games.js ./
 COPY char-game.js ./
+COPY cross-game.js ./
 COPY public ./public
 COPY data ./data
 

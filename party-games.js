@@ -118,12 +118,16 @@ function requirePlayer(room, token) {
 }
 
 function nextHost(room) {
-  const rest = room.players.filter(p => p.id !== room.hostId);
+  const rest = activePlayers(room).filter(p => p.id !== room.hostId);
   const pool = room.order && room.order.length ? room.order : rest.map(p => p.id);
   for (const id of pool) {
     if (id !== room.hostId && room.players.some(p => p.id === id)) return id;
   }
   return rest.length ? rest[0].id : null;
+}
+
+function activePlayers(room) {
+  return room.players.filter(p => !p.left && !p.spectator);
 }
 
 function requireHost(room, player) {
@@ -153,7 +157,7 @@ function haoliRhyme() {
 function haoliState(room, viewer) {
   const rosterIds = room.order.length
     ? room.order.slice()
-    : room.players.filter(p => !p.left).slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
+    : activePlayers(room).slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
   const viewerIndex = rosterIds.indexOf(viewer.id);
   const total = rosterIds.length * 4;
   const current = room.phase === 'writing' ? haoliCurrent(room) : null;
@@ -174,7 +178,7 @@ function haoliState(room, viewer) {
     isFirst: viewerIndex === 0,
     players: rosterIds
       .map(id => room.players.find(p => p.id === id))
-      .filter(p => p && (!p.left || p.id === viewer.id))
+      .filter(p => p && !p.spectator && (!p.left || p.id === viewer.id))
       .map(p => publicPlayer(room, p)),
     order: room.order.slice(),
     turn: room.turn,
@@ -202,8 +206,10 @@ function haoliState(room, viewer) {
     needRhyme: currentId === viewer.id && room.turns.length % 2 === 1,
     previousText: previous && currentId === viewer.id ? previous.text : null,
     mySentences: room.turns.filter(t => t.playerId === viewer.id).map(t => t.text),
-    sentences: finished ? sentences : [],
-    chain: finished ? room.turns.map(turn => ({ name: turn.name, text: turn.text })) : [],
+    sentences: finished || viewer.spectator ? sentences : [],
+    chain: finished || viewer.spectator ? room.turns.map(turn => ({ name: turn.name, text: turn.text })) : [],
+    isSpectator: Boolean(viewer.spectator),
+    spectators: room.players.filter(p => p.spectator && !p.left).map(p => publicPlayer(room, p)),
     serverNow: now(),
   };
 }
@@ -291,10 +297,16 @@ async function handleHaoli(req, res, url, parts) {
       if (room.phase === 'writing' && !room.order.includes(existing.id)) room.order.push(existing.id);
       return sendJson(res, 200, { state: haoliState(room, existing), you: { id: existing.id, name: existing.name } });
     }
-    if (room.phase !== 'lobby') throw new GameError(409, 'started', '这一局已经开始，等下一局吧。');
-    if (room.players.filter(p => !p.left).length >= MAX_PLAYERS) throw new GameError(409, 'room_full', '这席坐满了。');
-    if (room.players.some(p => !p.left && p.name === name)) throw new GameError(409, 'name_taken', '这个雅号已经有人用了。');
-    const player = { id: makeId(), name, token: body.token, joinedAt: now(), left: false };
+    if (room.players.some(p => p.name === name)) throw new GameError(409, 'name_taken', '这个雅号已经有人用了。');
+    const joiningAsSpectator = room.phase !== 'lobby';
+    if (joiningAsSpectator) {
+      if (room.players.filter(p => p.spectator && !p.left).length >= 8) {
+        throw new GameError(409, 'room_full', '观战席满了。');
+      }
+    } else if (activePlayers(room).length >= MAX_PLAYERS) {
+      throw new GameError(409, 'room_full', '这席坐满了。');
+    }
+    const player = { id: makeId(), name, token: body.token, joinedAt: now(), left: false, spectator: joiningAsSpectator };
     room.players.push(player);
     room.updatedAt = now();
     return sendJson(res, 200, { state: haoliState(room, player), you: { id: player.id, name: player.name } });
@@ -321,9 +333,9 @@ async function handleHaoli(req, res, url, parts) {
     const player = requirePlayer(room, body.token);
     requireHost(room, player);
     if (room.phase === 'writing') throw new GameError(409, 'playing', '这一局还没结束。');
-    const activePlayers = room.players.filter(p => !p.left);
-    if (activePlayers.length < 2) throw new GameError(400, 'too_few', '至少两个人才能开席。');
-    room.order = activePlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
+    const seatPlayers = activePlayers(room);
+    if (seatPlayers.length < 2) throw new GameError(400, 'too_few', '至少两个人才能开席。');
+    room.order = seatPlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
     room.phase = 'writing';
     room.patternBase = null;
     room.lineMode = null;
@@ -371,6 +383,7 @@ async function handleHaoli(req, res, url, parts) {
     const room = requireRoom(haoliRooms, rest[1]);
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
+    if (player.spectator) throw new GameError(403, 'spectator', '观战不能操作。');
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
     const current = haoliCurrent(room);
     if (!current || current.id !== player.id) throw new GameError(409, 'not_your_turn', '还没轮到你。');
@@ -527,7 +540,7 @@ function pickPalette() {
 
 function maifuAssign(room) {
   const [common, undercoverTheme] = pickPalette();
-  const alive = room.players.filter(p => !p.left);
+  const alive = activePlayers(room);
   const undercover = alive[crypto.randomInt(alive.length)];
   const themes = {};
   for (const player of alive) {
@@ -549,7 +562,7 @@ function maifuAssign(room) {
 
 function scoreGame(room, forcedDeltas = null) {
   const game = room.game;
-  const alive = room.players.filter(p => !p.left);
+  const alive = activePlayers(room);
   const counts = {};
   for (const player of alive) counts[player.id] = 0;
   for (const target of Object.values(game.votes)) {
@@ -624,8 +637,8 @@ function maifuState(room, viewer) {
     };
   }
   const done = room.phase === 'done';
-  const revealThemes = done;
-  const players = room.players.filter(p => !p.left).map(p => ({
+  const revealThemes = done || Boolean(viewer.spectator);
+  const players = activePlayers(room).map(p => ({
     ...publicPlayer(room, p),
     score: room.scores[p.id] || 0,
     theme: revealThemes || p.id === viewer.id ? (game.themes[p.id] || null) : null,
@@ -642,10 +655,12 @@ function maifuState(room, viewer) {
     phase: room.phase === 'done' ? 'done' : game.phase,
     players,
     myTheme: game.themes[viewer.id] || null,
+    isSpectator: Boolean(viewer.spectator),
+    spectators: room.players.filter(p => p.spectator && !p.left).map(p => publicPlayer(room, p)),
     round: game.round,
     rounds: MAIFU_ROUNDS,
     hasWritten: (game.sentences[viewer.id] || []).length >= game.round,
-    waitingFor: room.players.filter(p => (game.sentences[p.id] || []).length < game.round).map(p => p.name),
+    waitingFor: activePlayers(room).filter(p => (game.sentences[p.id] || []).length < game.round).map(p => p.name),
     votesIn,
     votesNeeded,
     myVote: game.votes[viewer.id] || null,
@@ -696,10 +711,16 @@ async function handleMaifu(req, res, url, parts) {
       existing.left = false;
       return sendJson(res, 200, { state: maifuState(room, existing), you: { id: existing.id, name: existing.name } });
     }
-    if (room.phase !== 'lobby') throw new GameError(409, 'started', '这一局已经开始，等下一局吧。');
-    if (room.players.filter(p => !p.left).length >= MAX_PLAYERS) throw new GameError(409, 'room_full', '这席坐满了。');
     if (room.players.some(p => p.name === name)) throw new GameError(409, 'name_taken', '这个雅号已经有人用了。');
-    const player = { id: makeId(), name, token: body.token, joinedAt: now(), left: false };
+    const joiningAsSpectator = room.phase !== 'lobby';
+    if (joiningAsSpectator) {
+      if (room.players.filter(p => p.spectator && !p.left).length >= 8) {
+        throw new GameError(409, 'room_full', '观战席满了。');
+      }
+    } else if (activePlayers(room).length >= MAX_PLAYERS) {
+      throw new GameError(409, 'room_full', '这席坐满了。');
+    }
+    const player = { id: makeId(), name, token: body.token, joinedAt: now(), left: false, spectator: joiningAsSpectator };
     room.players.push(player);
     room.updatedAt = now();
     return sendJson(res, 200, { state: maifuState(room, player), you: { id: player.id, name: player.name } });
@@ -726,7 +747,7 @@ async function handleMaifu(req, res, url, parts) {
     const player = requirePlayer(room, body.token);
     requireHost(room, player);
     if (room.phase === 'playing') throw new GameError(409, 'playing', '这一局还没结束。');
-    if (room.players.filter(p => !p.left).length < 3) throw new GameError(400, 'too_few', '至少三个人才能开局。');
+    if (activePlayers(room).length < 3) throw new GameError(400, 'too_few', '至少三个人才能开局。');
     if (room.phase === 'done' || room.gameCount === 0) {
       room.scores = {};
       for (const p of room.players) room.scores[p.id] = 0;
@@ -745,6 +766,7 @@ async function handleMaifu(req, res, url, parts) {
     const room = requireRoom(maifuRooms, rest[1]);
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
+    if (player.spectator) throw new GameError(403, 'spectator', '观战不能操作。');
     if (room.phase !== 'playing' || !room.game) {
       throw new GameError(409, 'not_writing', '现在不在写诗。');
     }
@@ -759,7 +781,7 @@ async function handleMaifu(req, res, url, parts) {
     const text = cleanLine(body.text);
     list.push(text);
     room.game.sentences[player.id] = list;
-    const alive = room.players.filter(p => !p.left);
+    const alive = activePlayers(room);
     const allDone = alive.every(p => (room.game.sentences[p.id] || []).length >= room.game.round);
     if (allDone) {
       room.game.phase = 'voting';
@@ -772,6 +794,7 @@ async function handleMaifu(req, res, url, parts) {
     const room = requireRoom(maifuRooms, rest[1]);
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
+    if (player.spectator) throw new GameError(403, 'spectator', '观战不能操作。');
     if (room.phase !== 'playing' || !room.game) {
       throw new GameError(409, 'not_voting', '现在不在投票。');
     }
@@ -784,7 +807,7 @@ async function handleMaifu(req, res, url, parts) {
     if (!target) throw new GameError(400, 'bad_target', '选一位在席的人。');
     if (target.id === player.id) throw new GameError(400, 'self_vote', '不能投自己。');
     room.game.votes[player.id] = target.id;
-    const alive = room.players.filter(p => !p.left);
+    const alive = activePlayers(room);
     if (Object.keys(room.game.votes).length >= alive.length) {
       const counts = {};
       for (const p of alive) counts[p.id] = 0;
@@ -833,7 +856,7 @@ async function handleMaifu(req, res, url, parts) {
     if (room.hostId === player.id) {
       room.hostId = nextHost(room);
     }
-    const alive = room.players.filter(p => !p.left);
+    const alive = activePlayers(room);
     if (room.game) {
       delete room.game.votes[player.id];
       for (const [voter, target] of Object.entries(room.game.votes)) {

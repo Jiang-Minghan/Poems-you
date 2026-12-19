@@ -13,6 +13,12 @@ try {
 } catch (err) {
   console.error('char game unavailable:', err && err.message);
 }
+let handleCrossGame = async () => false;
+try {
+  ({ handleCrossGame } = await import('./cross-game.js'));
+} catch (err) {
+  console.error('cross game unavailable:', err && err.message);
+}
 import zlib from 'node:zlib';
 import path from 'node:path';
 import os from 'node:os';
@@ -1717,6 +1723,7 @@ export async function createGameServer(options = {}) {
       if (url.pathname.startsWith('/api/')) {
         if (await handlePartyGames(req, res, url)) return;
         if (await handleCharGame(req, res, url)) return;
+        if (await handleCrossGame(req, res, url)) return;
         await handleApi(req, res, url);
         return;
       }

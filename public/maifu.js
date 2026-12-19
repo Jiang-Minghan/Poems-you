@@ -168,7 +168,7 @@ function render() {
 function playerSentences(st) {
   return st.players.map(p => `
     <li>
-      <b>${esc(p.name)}</b>${p.id === st.undercoverId ? '' : ''}
+      <b>${esc(p.name)}</b>${p.theme ? ` · ${esc(p.theme)}` : ''}
       <ol class="lines">${p.sentences.map(text => `<li>${esc(text)}</li>`).join('')}</ol>
     </li>`).join('');
 }
@@ -235,11 +235,13 @@ function renderWriting(st) {
       <h1>第 ${st.round} / ${st.rounds} 句</h1>
             <label>你的主题</label>
       <div class="theme">${esc(st.myTheme || '')}</div>
-      ${st.myVote
-        ? '<p class="status">已投票，不能再写。</p>'
-        : st.hasWritten
-          ? `<p class="status">这一轮你已写好${st.waitingFor.length ? `，等 ${esc(st.waitingFor.join('、'))}` : ''}。</p>`
-          : `<label for="line">写一句</label>
+      ${st.isSpectator
+        ? '<p class="status">观战中</p>'
+        : st.myVote
+          ? '<p class="status">已投票，不能再写。</p>'
+          : st.hasWritten
+            ? `<p class="status">这一轮你已写好${st.waitingFor.length ? `，等 ${esc(st.waitingFor.join('、'))}` : ''}。</p>`
+            : `<label for="line">写一句</label>
            <input id="line" type="text" maxlength="24" placeholder="写一句" value="${esc(app.draft)}">
            <div class="row"><button class="primary" id="submit">落笔</button></div>`}
       ${st.canVote && !st.myVote ? `<h2>投票</h2><div class="row">${st.players.filter(p => p.id !== app.me).map(p => `<button data-vote="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>` : ''}
@@ -247,6 +249,7 @@ function renderWriting(st) {
       <h2>大家的句子</h2>
       <ul class="players">${playerSentences(st)}</ul>
       ${resultBanner(st)}
+      ${st.spectators?.length ? `<p class="status">观战：${st.spectators.map(p => esc(p.name)).join('、')}</p>` : ''}
       <p class="error" id="error">${esc(app.error)}</p>
       <div class="row">
         <button class="quiet" id="copy">复制邀请</button><button class="quiet" id="leave">离席</button>
@@ -286,9 +289,11 @@ function renderVoting(st) {
       <p class="status">已投 ${st.votesIn} / ${st.votesNeeded}</p>
       <h2>四句合看</h2>
       <ul class="players">${playerSentences(st)}</ul>
-      ${st.myVote
-        ? `<p class="status">你已投票，等其他人。</p>`
-        : `<h2>你投谁</h2>
+      ${st.isSpectator
+        ? '<p class="status">观战中</p>'
+        : st.myVote
+          ? `<p class="status">你已投票，等其他人。</p>`
+          : `<h2>你投谁</h2>
            <div class="row">${others.map(p => `<button data-vote="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`}
       ${resultBanner(st)}
       <p class="error" id="error">${esc(app.error)}</p>

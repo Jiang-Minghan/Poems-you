@@ -225,6 +225,8 @@ function renderWriting(st) {
     <section class="card">
       <h1>第 ${st.sentenceNo || Math.floor(st.turn / st.players.length) + 1} 句</h1>
       <p class="status">席间：${st.players.map(p => p.name).join('、')}</p>
+      ${st.isSpectator ? '<p class="status">观战中</p>' : ''}
+      ${st.spectators?.length ? `<p class="status">观战：${st.spectators.map(p => esc(p.name)).join('、')}</p>` : ''}
       ${st.rhyme ? `<p class="status">韵脚：${esc(st.rhyme)}</p>` : ''}
       ${st.needRhyme ? '<p class="status">此句需要押韵</p>' : ''}
       ${st.pingze ? `<p class="status">平仄：${esc(st.pingze)}</p>` : ''}
@@ -249,6 +251,7 @@ function renderWriting(st) {
         </div>
       ` : ''}
       <p class="error" id="error">${esc(app.error)}</p>
+      ${st.isSpectator && st.chain?.length ? `<h2>诗句</h2><ul class="poem">${st.chain.map(item => `<li><b>${esc(item.name)}</b>：${esc(item.text)}</li>`).join('')}</ul>` : ''}
       ${mine.length ? `<h2>你写过的句子</h2><ul class="poem">${mine.map(text => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}
       <div class="row">
         <button class="quiet" id="copy">复制邀请</button><button class="quiet" id="leave">离席</button>
