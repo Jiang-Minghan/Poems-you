@@ -5,13 +5,17 @@
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-const TIER_DATA = JSON.parse(readFileSync(new URL('./data/cross-pool.json', import.meta.url), 'utf8'));
-const POEM_MAP = JSON.parse(readFileSync(new URL('./data/cross-poems.json', import.meta.url), 'utf8'));
+const LIB_POOL = JSON.parse(readFileSync(new URL('./data/library-pool.json', import.meta.url), 'utf8'));
+let LIB_POEM_MAP = {};
+try {
+  LIB_POEM_MAP = JSON.parse(readFileSync(new URL('./data/library-poem-map.json', import.meta.url), 'utf8'));
+} catch {}
 const TIERS = {
-  core: Array.isArray(TIER_DATA.core) ? TIER_DATA.core : (Array.isArray(TIER_DATA) ? TIER_DATA : []),
-  medium: Array.isArray(TIER_DATA.medium) ? TIER_DATA.medium : [],
-  advanced: Array.isArray(TIER_DATA.advanced) ? TIER_DATA.advanced : [],
+  core: Array.isArray(LIB_POOL.textbook) ? LIB_POOL.textbook : [],
+  medium: Array.isArray(LIB_POOL.extension) ? LIB_POOL.extension : [],
+  advanced: [],
 };
+const POEM_MAP = LIB_POEM_MAP;
 const POOL = [...TIERS.core, ...TIERS.medium, ...TIERS.advanced];
 const tierOf = new Map();
 for (const tier of ['core', 'medium', 'advanced']) {
@@ -21,8 +25,10 @@ const sessions = new Map();
 const SIZE = 24;
 const TARGET_LINES = 56;
 // 每局配额：教材/常见句 34（约 60%）、扩展唐宋句 19、文学史进阶句 3（不超过 4）
-const QUOTAS = { core: 34, medium: 19, advanced: 3 };
+// 每局配额：教材库 : 拓展库 = 7 : 4（教材 36 句 + 拓展 20 句 = 56 句）
+const QUOTAS = { core: 36, medium: 20, advanced: 0 };
 const LAYOUT_ATTEMPTS = 1;
+const LAYOUT_TRIES = 12;
 
 class CrossError extends Error {
   constructor(status, code, message) {
@@ -79,6 +85,23 @@ function randomLine() {
   return POOL[crypto.randomInt(POOL.length)];
 }
 
+function randomLineFrom(tier) {
+  const list = TIERS[tier] || [];
+  if (!list.length) return null;
+  return list[crypto.randomInt(list.length)];
+}
+
+// A board should reach the 7:4 quota; retry a few layouts when a tier falls short.
+function fillShortfall(best) {
+  let short = 0;
+  for (const tier of ['core', 'medium']) {
+    const want = QUOTAS[tier];
+    const have = best.lines.filter(l => tierOf.get(l.text) === tier).length;
+    if (have < want) short += want - have;
+  }
+  return short;
+}
+
 function layoutOnce() {
   const used = new Set();
   const cells = new Map(); // "r,c" -> char
@@ -90,7 +113,7 @@ function layoutOnce() {
     const key = poemOf(line);
     poemCounts.set(key, (poemCounts.get(key) || 0) + 1);
   };
-  const first = randomLine();
+  const first = randomLineFrom('core') || randomLine();
   used.add(first);
   counts[tierOf.get(first)] += 1;
   addPoem(first);
@@ -178,9 +201,15 @@ function layoutOnce() {
 
 function generateLayout() {
   let best = null;
-  for (let i = 0; i < LAYOUT_ATTEMPTS; i += 1) {
+  for (let i = 0; i < LAYOUT_TRIES; i += 1) {
     const candidate = layoutOnce();
-    if (!best || candidate.cells.size > best.cells.size) best = candidate;
+    if (!candidate.lines.length) continue;
+    const bestShort = best ? fillShortfall(best) : Infinity;
+    const candShort = fillShortfall(candidate);
+    if (!best || candShort < bestShort || (candShort === bestShort && candidate.cells.size > best.cells.size)) {
+      best = candidate;
+    }
+    if (candShort === 0) break;
   }
   return best;
 }
