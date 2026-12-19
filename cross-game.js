@@ -5,10 +5,22 @@
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-const POOL = JSON.parse(readFileSync(new URL('./data/cross-pool.json', import.meta.url), 'utf8'));
+const TIER_DATA = JSON.parse(readFileSync(new URL('./data/cross-pool.json', import.meta.url), 'utf8'));
+const TIERS = {
+  core: Array.isArray(TIER_DATA.core) ? TIER_DATA.core : (Array.isArray(TIER_DATA) ? TIER_DATA : []),
+  medium: Array.isArray(TIER_DATA.medium) ? TIER_DATA.medium : [],
+  advanced: Array.isArray(TIER_DATA.advanced) ? TIER_DATA.advanced : [],
+};
+const POOL = [...TIERS.core, ...TIERS.medium, ...TIERS.advanced];
+const tierOf = new Map();
+for (const tier of ['core', 'medium', 'advanced']) {
+  for (const line of TIERS[tier]) if (!tierOf.has(line)) tierOf.set(line, tier);
+}
 const sessions = new Map();
 const SIZE = 24;
-const TARGET_LINES = 64;
+const TARGET_LINES = 56;
+// 每局配额：教材/常见句 23（约 41%）、扩展唐宋句 30、文学史进阶句 3（不超过 4）
+const QUOTAS = { core: 23, medium: 30, advanced: 3 };
 const LAYOUT_ATTEMPTS = 1;
 
 class CrossError extends Error {
@@ -70,8 +82,10 @@ function layoutOnce() {
   const used = new Set();
   const cells = new Map(); // "r,c" -> char
   const lines = [];
+  const counts = { core: 0, medium: 0, advanced: 0 };
   const first = randomLine();
   used.add(first);
+  counts[tierOf.get(first)] += 1;
   const r0 = 10;
   const c0 = 8;
   for (let i = 0; i < first.length; i += 1) cells.set(`${r0},${c0 + i}`, first[i]);
@@ -98,6 +112,8 @@ function layoutOnce() {
       for (const [j, list] of byPos) {
         for (const text of list) {
           if (used.has(text)) continue;
+          const tier = tierOf.get(text);
+          if (!tier || counts[tier] >= QUOTAS[tier]) continue;
           for (const dir of ['h', 'v']) {
             const nr = dir === 'v' ? r - j : r;
             const nc = dir === 'h' ? c - j : c;
@@ -144,6 +160,7 @@ function layoutOnce() {
       cells.set(`${rr},${cc}`, bestCand.text[i]);
     }
     used.add(bestCand.text);
+    counts[tierOf.get(bestCand.text)] += 1;
     lines.push(bestCand);
   }
   return { cells, lines };
@@ -211,6 +228,35 @@ function buildPuzzle() {
     if (keys.every(k => given.get(k))) {
       const free = keys.filter(k => !intersections.has(k));
       if (free.length) given.delete(free[crypto.randomInt(free.length)]);
+    }
+  }
+
+  // 唯一答案：对每一句，补足提示字，使它成为整个句库里唯一符合现有提示的句子
+  const byLen = { 5: [], 7: [] };
+  for (const line of POOL) if (byLen[line.length]) byLen[line.length].push(line);
+  for (const line of placed) {
+    const keys = line.coords.map(([r, c]) => `${r},${c}`);
+    const len = line.text.length;
+    for (;;) {
+      const visible = keys.map((k, i) => (given.get(k) ? line.text[i] : null));
+      const rival = byLen[len].find(cand => cand !== line.text
+        && visible.every((ch, i) => ch === null || cand[i] === ch));
+      if (!rival) break;
+      const free = keys.map((k, i) => i).filter(i => !given.get(keys[i]));
+      if (!free.length) break;
+      given.set(keys[free[crypto.randomInt(free.length)]], true);
+    }
+  }
+
+  // 在保证唯一的前提下，每句再加 2-3 个提示字（同时保留至少一个空位）
+  for (const line of placed) {
+    const keys = line.coords.map(([r, c]) => `${r},${c}`);
+    const free = keys.filter(k => !given.get(k));
+    if (free.length <= 1) continue;
+    const extra = Math.min(free.length - 1, 2 + crypto.randomInt(2));
+    for (let i = 0; i < extra; i += 1) {
+      const idx = crypto.randomInt(free.length);
+      given.set(free.splice(idx, 1)[0], true);
     }
   }
 
@@ -369,3 +415,5 @@ export async function handleCrossGame(req, res, url) {
   }
   return true;
 }
+
+export { buildPuzzle, POOL };
