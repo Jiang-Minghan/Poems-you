@@ -25,8 +25,8 @@ const sessions = new Map();
 const SIZE = 24;
 const TARGET_LINES = 56;
 // 每局配额：教材/常见句 34（约 60%）、扩展唐宋句 19、文学史进阶句 3（不超过 4）
-// 每局配额：教材库 : 拓展库 = 7 : 4（教材 36 句 + 拓展 20 句 = 56 句）
-const QUOTAS = { core: 36, medium: 20, advanced: 0 };
+// 每局配额：教材库 : 拓展库 = 7 : 4（教材 35 句 + 拓展 21 句 = 56 句）
+const QUOTAS = { core: 35, medium: 21, advanced: 0 };
 const LAYOUT_ATTEMPTS = 1;
 const LAYOUT_TRIES = 12;
 
@@ -271,8 +271,11 @@ function buildPuzzle() {
   }
 
   // 唯一答案：对每一句，补足提示字，使它成为整个句库里唯一符合现有提示的句子
-  const byLen = { 5: [], 7: [] };
-  for (const line of POOL) if (byLen[line.length]) byLen[line.length].push(line);
+  const byLen = {};
+  for (const line of POOL) {
+    if (!byLen[line.length]) byLen[line.length] = [];
+    byLen[line.length].push(line);
+  }
   for (const line of placed) {
     const keys = line.coords.map(([r, c]) => `${r},${c}`);
     const len = line.text.length;
