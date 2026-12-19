@@ -444,6 +444,8 @@ export async function handleCrossGame(req, res, url) {
       if (puzzle.finished) throw new CrossError(409, 'finished', '这一局已经结束了。');
       puzzle.finished = true;
       puzzle.gaveUp = true;
+      // 放弃后：把答案直接填进格子（计入已填），不再单列答案
+      for (const e of puzzle.entries) e.filled = true;
       puzzle.finishedAt = Date.now();
       return sendJson(res, 200, { state: stateOf(puzzle) });
     }

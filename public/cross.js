@@ -199,7 +199,6 @@ function renderResults() {
       <h1>本局结果</h1>
       ${renderBoard(st)}
       <p class="stats">填出率 ${rate}% · 猜测 ${st.guesses} 次 · 错 ${st.wrong} 次${st.gaveUp ? ' · 已放弃' : ''}</p>
-      ${st.answers ? `<h2>答案</h2><ol class="answers">${st.answers.map(a => `<li>${esc(a.text)}${a.filled ? '' : '（未填）'}</li>`).join('')}</ol>` : ''}
       <canvas class="preview" id="result"></canvas>
       <div class="row">
         <button class="primary" id="save">保存图片</button>
