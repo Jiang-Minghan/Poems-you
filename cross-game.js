@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const TIER_DATA = JSON.parse(readFileSync(new URL('./data/cross-pool.json', import.meta.url), 'utf8'));
+const POEM_MAP = JSON.parse(readFileSync(new URL('./data/cross-poems.json', import.meta.url), 'utf8'));
 const TIERS = {
   core: Array.isArray(TIER_DATA.core) ? TIER_DATA.core : (Array.isArray(TIER_DATA) ? TIER_DATA : []),
   medium: Array.isArray(TIER_DATA.medium) ? TIER_DATA.medium : [],
@@ -19,8 +20,8 @@ for (const tier of ['core', 'medium', 'advanced']) {
 const sessions = new Map();
 const SIZE = 24;
 const TARGET_LINES = 56;
-// 每局配额：教材/常见句 23（约 41%）、扩展唐宋句 30、文学史进阶句 3（不超过 4）
-const QUOTAS = { core: 23, medium: 30, advanced: 3 };
+// 每局配额：教材/常见句 34（约 60%）、扩展唐宋句 19、文学史进阶句 3（不超过 4）
+const QUOTAS = { core: 34, medium: 19, advanced: 3 };
 const LAYOUT_ATTEMPTS = 1;
 
 class CrossError extends Error {
@@ -83,9 +84,16 @@ function layoutOnce() {
   const cells = new Map(); // "r,c" -> char
   const lines = [];
   const counts = { core: 0, medium: 0, advanced: 0 };
+  const poemOf = line => POEM_MAP[line] || line;
+  const poemCounts = new Map();
+  const addPoem = line => {
+    const key = poemOf(line);
+    poemCounts.set(key, (poemCounts.get(key) || 0) + 1);
+  };
   const first = randomLine();
   used.add(first);
   counts[tierOf.get(first)] += 1;
+  addPoem(first);
   const r0 = 10;
   const c0 = 8;
   for (let i = 0; i < first.length; i += 1) cells.set(`${r0},${c0 + i}`, first[i]);
@@ -114,6 +122,7 @@ function layoutOnce() {
           if (used.has(text)) continue;
           const tier = tierOf.get(text);
           if (!tier || counts[tier] >= QUOTAS[tier]) continue;
+          if ((poemCounts.get(poemOf(text)) || 0) >= 2) continue;
           for (const dir of ['h', 'v']) {
             const nr = dir === 'v' ? r - j : r;
             const nc = dir === 'h' ? c - j : c;
@@ -161,6 +170,7 @@ function layoutOnce() {
     }
     used.add(bestCand.text);
     counts[tierOf.get(bestCand.text)] += 1;
+    addPoem(bestCand.text);
     lines.push(bestCand);
   }
   return { cells, lines };
@@ -367,7 +377,13 @@ export async function handleCrossGame(req, res, url) {
       const text = normalizeGuess(body.text);
       if (!text) throw new CrossError(400, 'empty_guess', '写一句诗。');
       puzzle.guesses += 1;
-      const entry = puzzle.entries.find(e => e.text === text);
+      let entry = puzzle.entries.find(e => e.text === text);
+      if (!entry) {
+        // 允许一个错字：长度相同且只差一个字的未填句也算命中
+        const chars = [...text];
+        entry = puzzle.entries.find(e => !e.filled && e.text.length === text.length
+          && [...e.text].filter((ch, i) => ch !== chars[i]).length === 1);
+      }
       let message;
       let correct = false;
       if (!entry) {
@@ -379,7 +395,7 @@ export async function handleCrossGame(req, res, url) {
         for (const [r, c] of entry.coords) puzzle.filled.add(`${r},${c}`);
         entry.filled = true;
         correct = true;
-        message = '填上了：' + entry.text;
+        message = '填上了：' + entry.text + (entry.text !== text ? '（已按原句更正）' : '');
         const blanks = [...puzzle.cellChars.keys()].filter(k => !puzzle.given.get(k));
         if (blanks.every(k => puzzle.filled.has(k))) {
           puzzle.finished = true;
