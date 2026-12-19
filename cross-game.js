@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs';
 
 const POOL = JSON.parse(readFileSync(new URL('./data/cross-pool.json', import.meta.url), 'utf8'));
 const sessions = new Map();
-const SIZE = 28;
-const TARGET_LINES = 18;
+const SIZE = 24;
+const TARGET_LINES = 64;
+const LAYOUT_ATTEMPTS = 5;
 
 class CrossError extends Error {
   constructor(status, code, message) {
@@ -52,10 +53,9 @@ function validToken(token) {
 
 const byChar = new Map();
 for (const text of POOL) {
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
+  for (const ch of new Set(text)) {
     if (!byChar.has(ch)) byChar.set(ch, []);
-    byChar.get(ch).push([text, i]);
+    byChar.get(ch).push(text);
   }
 }
 
@@ -63,36 +63,45 @@ function randomLine() {
   return POOL[crypto.randomInt(POOL.length)];
 }
 
-function generateLayout() {
+function layoutOnce() {
   const used = new Set();
   const cells = new Map(); // "r,c" -> char
   const lines = [];
   const first = randomLine();
   used.add(first);
-  const r0 = 8;
-  const c0 = 6;
+  const r0 = 10;
+  const c0 = 8;
   for (let i = 0; i < first.length; i += 1) cells.set(`${r0},${c0 + i}`, first[i]);
   lines.push({ text: first, dir: 'h', r: r0, c: c0 });
 
   while (lines.length < TARGET_LINES) {
-    const candidates = [];
-    const keys = [...cells.keys()].map(k => k.split(',').map(Number));
     let minR = Infinity;
     let maxR = -Infinity;
     let minC = Infinity;
     let maxC = -Infinity;
-    for (const [r, c] of keys) {
+    for (const key of cells.keys()) {
+      const [r, c] = key.split(',').map(Number);
       minR = Math.min(minR, r); maxR = Math.max(maxR, r);
       minC = Math.min(minC, c); maxC = Math.max(maxC, c);
     }
-    for (const text of POOL) {
-      if (used.has(text)) continue;
-      for (let j = 0; j < text.length; j += 1) {
-        for (const [r, c] of keys) {
-          if (cells.get(`${r},${c}`) !== text[j]) continue;
+    let bestCand = null;
+    let bestScore = -1;
+    let ties = 0;
+    const seen = new Set();
+    for (const [key, ch] of cells) {
+      const [r, c] = key.split(',').map(Number);
+      const list = byChar.get(ch);
+      if (!list) continue;
+      for (const text of list) {
+        if (used.has(text)) continue;
+        for (let j = 0; j < text.length; j += 1) {
+          if (text[j] !== ch) continue;
           for (const dir of ['h', 'v']) {
             const nr = dir === 'v' ? r - j : r;
             const nc = dir === 'h' ? c - j : c;
+            const sig = text + '|' + dir + '|' + nr + '|' + nc;
+            if (seen.has(sig)) continue;
+            seen.add(sig);
             let ok = true;
             let overlap = 0;
             let fresh = 0;
@@ -104,33 +113,47 @@ function generateLayout() {
               if (ex && ex !== text[i]) { ok = false; break; }
               if (ex) overlap += 1; else fresh += 1;
             }
-            if (ok && fresh > 0) {
-              let nMinR = minR, nMaxR = maxR, nMinC = minC, nMaxC = maxC;
-              for (let i = 0; i < text.length; i += 1) {
-                const rr = dir === 'v' ? nr + i : nr;
-                const cc = dir === 'h' ? nc + i : nc;
-                nMinR = Math.min(nMinR, rr); nMaxR = Math.max(nMaxR, rr);
-                nMinC = Math.min(nMinC, cc); nMaxC = Math.max(nMaxC, cc);
-              }
-              const expand = (nMaxR - nMinR + 1) * (nMaxC - nMinC + 1) - (maxR - minR + 1) * (maxC - minC + 1);
-              candidates.push({ text, dir, r: nr, c: nc, overlap, fresh, expand });
+            if (!ok || fresh === 0) continue;
+            let nMinR = minR, nMaxR = maxR, nMinC = minC, nMaxC = maxC;
+            for (let i = 0; i < text.length; i += 1) {
+              const rr = dir === 'v' ? nr + i : nr;
+              const cc = dir === 'h' ? nc + i : nc;
+              nMinR = Math.min(nMinR, rr); nMaxR = Math.max(nMaxR, rr);
+              nMinC = Math.min(nMinC, cc); nMaxC = Math.max(nMaxC, cc);
+            }
+            if (nMaxR - nMinR + 1 > SIZE || nMaxC - nMinC + 1 > SIZE) continue;
+            const score = overlap * 3 + fresh;
+            if (score > bestScore) {
+              bestScore = score;
+              bestCand = { text, dir, r: nr, c: nc, overlap, fresh };
+              ties = 1;
+            } else if (score === bestScore && Math.random() < 1 / (ties + 1)) {
+              bestCand = { text, dir, r: nr, c: nc, overlap, fresh };
+              ties += 1;
             }
           }
         }
       }
     }
-    if (!candidates.length) break;
-    candidates.sort((a, b) => (b.overlap * 2 + b.expand / 8) - (a.overlap * 2 + a.expand / 8) || Math.random() - 0.5);
-    const pick = candidates[Math.floor(Math.random() * Math.min(4, candidates.length))];
-    for (let i = 0; i < pick.text.length; i += 1) {
-      const rr = pick.dir === 'v' ? pick.r + i : pick.r;
-      const cc = pick.dir === 'h' ? pick.c + i : pick.c;
-      cells.set(`${rr},${cc}`, pick.text[i]);
+    if (!bestCand) break;
+    for (let i = 0; i < bestCand.text.length; i += 1) {
+      const rr = bestCand.dir === 'v' ? bestCand.r + i : bestCand.r;
+      const cc = bestCand.dir === 'h' ? bestCand.c + i : bestCand.c;
+      cells.set(`${rr},${cc}`, bestCand.text[i]);
     }
-    used.add(pick.text);
-    lines.push(pick);
+    used.add(bestCand.text);
+    lines.push(bestCand);
   }
   return { cells, lines };
+}
+
+function generateLayout() {
+  let best = null;
+  for (let i = 0; i < LAYOUT_ATTEMPTS; i += 1) {
+    const candidate = layoutOnce();
+    if (!best || candidate.cells.size > best.cells.size) best = candidate;
+  }
+  return best;
 }
 
 function buildPuzzle() {
