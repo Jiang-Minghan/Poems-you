@@ -9,7 +9,7 @@ const POOL = JSON.parse(readFileSync(new URL('./data/cross-pool.json', import.me
 const sessions = new Map();
 const SIZE = 24;
 const TARGET_LINES = 64;
-const LAYOUT_ATTEMPTS = 5;
+const LAYOUT_ATTEMPTS = 1;
 
 class CrossError extends Error {
   constructor(status, code, message) {
@@ -51,11 +51,14 @@ function validToken(token) {
   return typeof token === 'string' && /^[a-z0-9]{8,64}$/i.test(token);
 }
 
-const byChar = new Map();
+const posIndex = new Map();
 for (const text of POOL) {
-  for (const ch of new Set(text)) {
-    if (!byChar.has(ch)) byChar.set(ch, []);
-    byChar.get(ch).push(text);
+  for (let j = 0; j < text.length; j += 1) {
+    const ch = text[j];
+    if (!posIndex.has(ch)) posIndex.set(ch, new Map());
+    const byPos = posIndex.get(ch);
+    if (!byPos.has(j)) byPos.set(j, []);
+    byPos.get(j).push(text);
   }
 }
 
@@ -90,12 +93,11 @@ function layoutOnce() {
     const seen = new Set();
     for (const [key, ch] of cells) {
       const [r, c] = key.split(',').map(Number);
-      const list = byChar.get(ch);
-      if (!list) continue;
-      for (const text of list) {
-        if (used.has(text)) continue;
-        for (let j = 0; j < text.length; j += 1) {
-          if (text[j] !== ch) continue;
+      const byPos = posIndex.get(ch);
+      if (!byPos) continue;
+      for (const [j, list] of byPos) {
+        for (const text of list) {
+          if (used.has(text)) continue;
           for (const dir of ['h', 'v']) {
             const nr = dir === 'v' ? r - j : r;
             const nc = dir === 'h' ? c - j : c;
