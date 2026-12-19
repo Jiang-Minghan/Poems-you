@@ -445,7 +445,10 @@ export async function handleCrossGame(req, res, url) {
       puzzle.finished = true;
       puzzle.gaveUp = true;
       // 放弃后：把答案直接填进格子（计入已填），不再单列答案
-      for (const e of puzzle.entries) e.filled = true;
+      for (const e of puzzle.entries) {
+        e.filled = true;
+        for (const [r, c] of e.coords) puzzle.filled.add(`${r},${c}`);
+      }
       puzzle.finishedAt = Date.now();
       return sendJson(res, 200, { state: stateOf(puzzle) });
     }

@@ -210,7 +210,7 @@ function renderResults() {
   $('#save').addEventListener('click', saveImage);
   $('#next').addEventListener('click', () => startRound('next'));
   $('#end').addEventListener('click', endGame);
-  drawResult($('#result'), st).catch(() => {});
+  try { drawResult($('#result'), st); } catch {}
 }
 
 function drawResult(canvas, st) {
