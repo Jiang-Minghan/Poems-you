@@ -93,11 +93,13 @@ function renderIntro() {
 }
 
 function renderBoard(st) {
+  const available = Math.min(window.innerWidth - 64, 760);
+  const cell = Math.max(16, Math.floor((available - (st.cols - 1) * 3) / st.cols));
   const cells = st.cells.map(cell => {
     const cls = cell.given ? 'given' : cell.filled ? 'filled' : 'blank';
     return `<div class="cell ${cls}" style="grid-row:${cell.r + 1};grid-column:${cell.c + 1}">${esc(cell.ch)}</div>`;
   }).join('');
-  return `<div class="board-wrap"><div class="board" style="grid-template-columns:repeat(${st.cols}, 32px);grid-auto-rows:32px">${cells}</div></div>`;
+  return `<div class="board-wrap"><div class="board" style="--cell:${cell}px;grid-template-columns:repeat(${st.cols}, var(--cell));grid-auto-rows:var(--cell)">${cells}</div></div>`;
 }
 
 function renderStats(st) {

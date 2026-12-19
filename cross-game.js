@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 
 const POOL = JSON.parse(readFileSync(new URL('./data/cross-pool.json', import.meta.url), 'utf8'));
 const sessions = new Map();
-const SIZE = 20;
-const TARGET_LINES = 8;
+const SIZE = 28;
+const TARGET_LINES = 18;
 
 class CrossError extends Error {
   constructor(status, code, message) {
@@ -77,6 +77,14 @@ function generateLayout() {
   while (lines.length < TARGET_LINES) {
     const candidates = [];
     const keys = [...cells.keys()].map(k => k.split(',').map(Number));
+    let minR = Infinity;
+    let maxR = -Infinity;
+    let minC = Infinity;
+    let maxC = -Infinity;
+    for (const [r, c] of keys) {
+      minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+      minC = Math.min(minC, c); maxC = Math.max(maxC, c);
+    }
     for (const text of POOL) {
       if (used.has(text)) continue;
       for (let j = 0; j < text.length; j += 1) {
@@ -96,14 +104,24 @@ function generateLayout() {
               if (ex && ex !== text[i]) { ok = false; break; }
               if (ex) overlap += 1; else fresh += 1;
             }
-            if (ok && fresh > 0) candidates.push({ text, dir, r: nr, c: nc, overlap, fresh });
+            if (ok && fresh > 0) {
+              let nMinR = minR, nMaxR = maxR, nMinC = minC, nMaxC = maxC;
+              for (let i = 0; i < text.length; i += 1) {
+                const rr = dir === 'v' ? nr + i : nr;
+                const cc = dir === 'h' ? nc + i : nc;
+                nMinR = Math.min(nMinR, rr); nMaxR = Math.max(nMaxR, rr);
+                nMinC = Math.min(nMinC, cc); nMaxC = Math.max(nMaxC, cc);
+              }
+              const expand = (nMaxR - nMinR + 1) * (nMaxC - nMinC + 1) - (maxR - minR + 1) * (maxC - minC + 1);
+              candidates.push({ text, dir, r: nr, c: nc, overlap, fresh, expand });
+            }
           }
         }
       }
     }
     if (!candidates.length) break;
-    candidates.sort((a, b) => b.overlap - a.overlap || a.fresh - b.fresh || Math.random() - 0.5);
-    const pick = candidates[Math.floor(Math.random() * Math.min(12, candidates.length))];
+    candidates.sort((a, b) => (b.overlap * 2 + b.expand / 8) - (a.overlap * 2 + a.expand / 8) || Math.random() - 0.5);
+    const pick = candidates[Math.floor(Math.random() * Math.min(4, candidates.length))];
     for (let i = 0; i < pick.text.length; i += 1) {
       const rr = pick.dir === 'v' ? pick.r + i : pick.r;
       const cc = pick.dir === 'h' ? pick.c + i : pick.c;
@@ -151,21 +169,23 @@ function buildPuzzle() {
     }
   }
   const given = new Map();
+  const intersections = new Set();
   for (const [key, n] of belong) {
-    if (n > 1) given.set(key, true);
+    if (n > 1) {
+      given.set(key, true);
+      intersections.add(key);
+    }
   }
+  // each line with no crossing gets one anchor character; keep at least one blank per line
   for (const line of placed) {
-    const need = line.text.length <= 5 ? 2 : 3;
     const keys = line.coords.map(([r, c]) => `${r},${c}`);
-    const already = keys.filter(k => given.get(k)).length;
-    let target = Math.max(need, already);
-    target = Math.min(target, Math.max(already, line.text.length - 2));
-    const pool = keys.filter(k => !given.get(k));
-    let count = already;
-    while (count < target && pool.length) {
-      const idx = crypto.randomInt(pool.length);
-      given.set(pool.splice(idx, 1)[0], true);
-      count += 1;
+    const count = keys.filter(k => given.get(k)).length;
+    if (count === 0) {
+      given.set(keys[crypto.randomInt(keys.length)], true);
+    }
+    if (keys.every(k => given.get(k))) {
+      const free = keys.filter(k => !intersections.has(k));
+      if (free.length) given.delete(free[crypto.randomInt(free.length)]);
     }
   }
 
