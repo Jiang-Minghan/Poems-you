@@ -178,7 +178,11 @@ function layoutOnce() {
             // 评分按字长归一：交叉多不因句子长而占便宜；随机项让候选有选择空间；
             // 最近出现 / 过热的长句降权，避免总是那几句霸屏。
             const heat = RECENT_HEAT.get(text) || 0;
-            const score = overlap / text.length + Math.random() * 0.9 - heat * 0.02;
+            const len = text.length;
+            // 长度倾向：大多数句子落在 5-7 字（长句不再因字多占便宜，短句也不过度集中）；
+            // 评分按字长归一，随机项留出选择空间，最近出现过多的句子降权。
+            const lenBias = len >= 5 && len <= 7 ? 0 : -0.08;
+            const score = overlap / text.length + lenBias + Math.random() * 0.9 - heat * 0.02;
             if (score > bestScore) {
               bestScore = score;
               bestCand = { text, dir, r: nr, c: nc, overlap, fresh };
@@ -278,7 +282,8 @@ function buildPuzzle() {
     }
     if (keys.every(k => given.get(k))) {
       const free = keys.filter(k => !intersections.has(k));
-      if (free.length) given.delete(free[crypto.randomInt(free.length)]);
+      const pool = free.length ? free : keys;
+      if (pool.length) given.delete(pool[crypto.randomInt(pool.length)]);
     }
   }
 
@@ -302,6 +307,36 @@ function buildPuzzle() {
     }
   }
 
+  // 每句至少留一个空格：若某句全是交叉格，改留一个字为空格，并把穿过该格的同格内容一并留空。
+  for (const line of placed) {
+    const keys = line.coords.map(([r, c]) => `${r},${c}`);
+    if (keys.every(k => given.get(k))) {
+      const pickKey = keys[crypto.randomInt(keys.length)];
+      const [pr, pc] = pickKey.split(',').map(Number);
+      for (const other of placed) {
+        if (other.coords.some(([r, c]) => r === pr && c === pc)) {
+          const idx = other.coords.findIndex(([r, c]) => r === pr && c === pc);
+          given.delete(other.coords.map(([r, c]) => `${r},${c}`)[idx]);
+        }
+      }
+    }
+  }
+
+  // 开空格后再次补足提示字，保证每句仍能被唯一确定（保持每句至少一个空格）
+  for (const line of placed) {
+    const keys = line.coords.map(([r, c]) => `${r},${c}`);
+    const len = line.text.length;
+    for (;;) {
+      const visible = keys.map((k, i) => (given.get(k) ? line.text[i] : null));
+      const rival = byLen[len].find(cand => cand !== line.text
+        && visible.every((ch, i) => ch === null || cand[i] === ch));
+      if (!rival) break;
+      const free = keys.map((k, i) => i).filter(i => !given.get(keys[i]));
+      if (free.length <= 1) break;
+      given.set(keys[free[crypto.randomInt(free.length)]], true);
+    }
+  }
+
   // 在保证唯一的前提下，把提示字补到整盘约 35%（每句保留至少一个空位），避免过多或过少
   const totalCells = cellMap.size;
   const targetGiven = Math.round(totalCells * 0.35);
@@ -319,6 +354,19 @@ function buildPuzzle() {
     const key = entry.keys.splice(pick, 1)[0];
     if (!given.get(key)) given.set(key, true);
     if (entry.keys.length <= 1) spare.splice(idx, 1);
+  }
+
+  // 最终保证：每句至少留一个空格（不因补提示字或开空格后反而被填满）
+  for (const line of placed) {
+    const keys = line.coords.map(([r, c]) => `${r},${c}`);
+    if (keys.every(k => given.get(k))) {
+      const pickKey = keys[crypto.randomInt(keys.length)];
+      const [pr, pc] = pickKey.split(',').map(Number);
+      for (const other of placed) {
+        const idx = other.coords.findIndex(([r, c]) => r === pr && c === pc);
+        if (idx >= 0) given.delete(other.coords.map(([r, c]) => `${r},${c}`)[idx]);
+      }
+    }
   }
 
   const cellsOut = [];
