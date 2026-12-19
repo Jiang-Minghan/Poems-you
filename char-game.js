@@ -286,8 +286,11 @@ export async function handleCharGame(req, res, url) {
       room.contents = {};
       room.order = [];
       const alive = activePlayers(room).slice().sort((a, b) => a.joinedAt - b.joinedAt);
-      const nextChooser = alive.find(p => p.id !== room.chooserId) || alive[0];
-      if (nextChooser) room.chooserId = nextChooser.id;
+      const nextHost = alive.find(p => p.id !== room.hostId) || alive[0];
+      if (nextHost) {
+        room.hostId = nextHost.id;
+        room.chooserId = nextHost.id;
+      }
       room.updatedAt = now();
       return sendJson(res, 200, { state: state(room, player) });
     }
@@ -313,7 +316,8 @@ export async function handleCharGame(req, res, url) {
       if (room.hostId === player.id) {
         room.hostId = alive.length ? alive[0].id : null;
       }
-      if (room.chooserId === player.id && alive.length) {
+      if ((room.chooserId === player.id || room.hostId === player.id) && alive.length) {
+        room.hostId = alive[0].id;
         room.chooserId = alive[0].id;
       }
       if (!alive.length) {
