@@ -369,6 +369,42 @@ function buildPuzzle() {
     }
   }
 
+  // 保证唯一答案：若某句因为留空（或交叉格变化）重新出现歧义，则继续补提示字，
+  // 直到没有 rival；补字若把某句填满则再放开一格并交给下一轮唯一性检查。
+  for (let pass = 0; pass < 12; pass += 1) {
+    let changed = false;
+    for (const line of placed) {
+      const keys = line.coords.map(([r, c]) => `${r},${c}`);
+      const len = line.text.length;
+      for (;;) {
+        const visible = keys.map((k, i) => (given.get(k) ? line.text[i] : null));
+        const rival = byLen[len].find(cand => cand !== line.text
+          && visible.every((ch, i) => ch === null || cand[i] === ch));
+        if (!rival) break;
+        const free = keys.map((k, i) => i).filter(i => !given.get(keys[i]));
+        if (!free.length) break;
+        given.set(keys[free[crypto.randomInt(free.length)]], true);
+        changed = true;
+      }
+    }
+    // keep at least one blank per line
+    for (const line of placed) {
+      const keys = line.coords.map(([r, c]) => `${r},${c}`);
+      if (keys.every(k => given.get(k))) {
+        const pickKey = keys[crypto.randomInt(keys.length)];
+        const [pr, pc] = pickKey.split(',').map(Number);
+        for (const other of placed) {
+          const idx = other.coords.findIndex(([r, c]) => r === pr && c === pc);
+          if (idx >= 0) {
+            const k = other.coords.map(([r, c]) => `${r},${c}`)[idx];
+            if (given.get(k)) { given.delete(k); changed = true; }
+          }
+        }
+      }
+    }
+    if (!changed) break;
+  }
+
   const cellsOut = [];
   for (const [key, ch] of cellMap) {
     const [r, c] = key.split(',').map(Number);
