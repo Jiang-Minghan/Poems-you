@@ -28,8 +28,8 @@ const sessions = new Map();
 const SIZE = 24;
 const TARGET_LINES = 56;
 // 每局配额：教材/常见句 34（约 60%）、扩展唐宋句 19、文学史进阶句 3（不超过 4）
-// 每局配额：教材库 : 拓展库 = 5 : 2（教材 40 句 + 拓展 16 句 = 56 句）
-const QUOTAS = { core: 40, medium: 16, advanced: 0 };
+// 每局配额：教材库 : 拓展库 = 3 : 2（教材 34 句 + 拓展 22 句 = 56 句）
+const QUOTAS = { core: 34, medium: 22, advanced: 0 };
 const LAYOUT_ATTEMPTS = 1;
 const LAYOUT_TRIES = 12;
 
