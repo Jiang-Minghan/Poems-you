@@ -155,9 +155,13 @@ function haoliRhyme() {
 }
 
 function haoliState(room, viewer) {
-  const rosterIds = room.order.length
+  const rosterIds = (room.order.length
     ? room.order.slice()
-    : activePlayers(room).slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
+    : activePlayers(room).slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id))
+    .filter(id => {
+      const p = room.players.find(x => x.id === id);
+      return Boolean(p) && !p.spectator;
+    });
   const viewerIndex = rosterIds.indexOf(viewer.id);
   const total = rosterIds.length * 4;
   const current = room.phase === 'writing' ? haoliCurrent(room) : null;
@@ -238,7 +242,7 @@ function haoliCurrent(room) {
     const pos = (room.turnPos + i) % n;
     const id = room.order[pos];
     const owner = room.players.find(p => p.id === id);
-    if (!owner || owner.left) continue;
+    if (!owner || owner.left || owner.spectator) continue;
     const count = room.turns.filter(turn => turn.playerId === id).length;
     if (count < 4) return { id, pos };
   }
@@ -294,7 +298,10 @@ async function handleHaoli(req, res, url, parts) {
     const existing = playerByToken(room, body.token);
     if (existing) {
       existing.left = false;
-      if (room.phase === 'writing' && !room.order.includes(existing.id)) room.order.push(existing.id);
+      // 观战席重连（刷新）时不能被加进写作顺序，否则会占掉当前回合却写不了。
+      if (room.phase === 'writing' && !existing.spectator && !room.order.includes(existing.id)) {
+        room.order.push(existing.id);
+      }
       return sendJson(res, 200, { state: haoliState(room, existing), you: { id: existing.id, name: existing.name } });
     }
     if (room.players.some(p => p.name === name)) throw new GameError(409, 'name_taken', '这个雅号已经有人用了。');

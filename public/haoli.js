@@ -238,7 +238,7 @@ function renderWriting(st) {
           <button data-mode="five">五言</button>
           <button data-mode="free">自由字数</button>
         </div>
-      ` : st.waitingForPattern ? '<p class="status">等第一位玩家选择起句平仄。</p>' : st.isMyTurn ? `
+      ` : st.waitingForPattern ? '<p class="status">等第一位玩家选择起句平仄。</p>' : (!st.isSpectator && st.isMyTurn) ? `
         <label for="line">你的这一句（${st.lineMode === 'seven' ? '七个字' : st.lineMode === 'five' ? '五个字' : '自由字数'}）</label>
         <input id="line" type="text" maxlength="${st.lineMode === 'seven' ? 7 : st.lineMode === 'five' ? 5 : 12}" placeholder="${st.lineMode === 'seven' ? '七个字' : st.lineMode === 'five' ? '五个字' : '不超过十二个字'}" value="${esc(app.draft)}">
         <div class="row"><button class="primary" id="submit">落笔</button></div>
@@ -271,7 +271,7 @@ function renderWriting(st) {
   $('#end')?.addEventListener('click', () => {
     if (confirm('现在就结束本局吗？')) act('end');
   });
-  if (st.isMyTurn && !st.patternChoice) setTimeout(() => $('#line')?.focus({ preventScroll: true }), 60);
+  if (st.isMyTurn && !st.isSpectator && !st.patternChoice) setTimeout(() => $('#line')?.focus({ preventScroll: true }), 60);
 }
 
 function submitLine() {
