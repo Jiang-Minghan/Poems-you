@@ -58,6 +58,8 @@
     .cell.filled { background: #fbf6f2; border: 1px solid #cbb9b1; color: var(--accent); }
     .cell.revealed { background: var(--accent); border: 1px solid var(--accent); color: #fff; font-weight: 600; }
     .cell.blank { border: 1px dashed #c7b6ae; background: transparent; color: transparent; }
+    .cell.selected { background: #f0dcd5; box-shadow: inset 0 0 0 2px var(--accent); }
+    .board.selectable { touch-action: none; cursor: pointer; }
     .stats { font-size: 13px; color: var(--soft); margin-top: 8px; }
     .answers { font-size: 12.5px; color: var(--soft); margin: 6px 0 0; padding-left: 18px; }
     .preview { width: 100%; max-width: 760px; border-radius: 10px; display: block; margin: 8px auto 0; box-shadow: 0 14px 36px -24px rgba(40,30,26,0.6); }
@@ -74,6 +76,6 @@
     <main id="app"></main>
     <p class="foot">诗光与你 · 同席成诗</p>
   </div>
-  <script type="module" src="/cross.js?v=20261219"></script>
+  <script type="module" src="/cross.js?v=20261221"></script>
 </body>
 </html>

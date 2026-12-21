@@ -475,6 +475,368 @@ function stateOf(puzzle, extra = {}) {
   };
 }
 
+/* ------------------------------------------------------------------ *
+ * 多人：诗在必得（闯关 / 自由）
+ * ------------------------------------------------------------------ */
+
+const rooms = new Map();
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MAX_ROOM_PLAYERS = 12;
+
+function makeRoomCode() {
+  for (let tries = 0; tries < 200; tries += 1) {
+    let code = '';
+    for (let i = 0; i < 4; i += 1) code += ROOM_CODE_CHARS[crypto.randomInt(ROOM_CODE_CHARS.length)];
+    if (!rooms.has(code)) return code;
+  }
+  throw new CrossError(503, 'no_code', '开席失败，稍后再试。');
+}
+
+function makePlayerId() {
+  return crypto.randomBytes(8).toString('hex');
+}
+
+function normalizeRoomName(raw) {
+  return String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 12);
+}
+
+function requireRoom(code) {
+  const room = rooms.get(String(code || '').toUpperCase());
+  if (!room) throw new CrossError(404, 'room_not_found', '这一席不在了。');
+  return room;
+}
+
+function roomPlayerByToken(room, token) {
+  return room.players.find(p => p.token === token);
+}
+
+function requireRoomPlayer(room, token) {
+  const player = roomPlayerByToken(room, token);
+  if (!player) throw new CrossError(403, 'not_in_room', '你还不在这席间。');
+  return player;
+}
+
+function activeRoomPlayers(room) {
+  return room.players.filter(p => !p.left);
+}
+
+function publicRoomPlayer(room, player) {
+  return {
+    id: player.id,
+    name: player.name,
+    isHost: player.id === room.hostId,
+    left: Boolean(player.left),
+  };
+}
+
+function roomInfo(room, viewer) {
+  const contributors = [...room.contributors.values()];
+  const participants = room.mode === 'free'
+    ? contributors
+    : room.players.map(p => p.name);
+  return {
+    code: room.code,
+    mode: room.mode,
+    phase: room.phase,
+    isHost: room.hostId === viewer.id,
+    you: { id: viewer.id, name: viewer.name },
+    players: activeRoomPlayers(room).map(p => publicRoomPlayer(room, p)),
+    contributors,
+    participants,
+  };
+}
+
+function roomBaseState(room) {
+  return {
+    rows: SIZE,
+    cols: SIZE,
+    cells: [],
+    blankCount: 0,
+    solvedCount: 0,
+    fillRate: 0,
+    guesses: 0,
+    wrong: 0,
+    puzzle: { given: [], solved: [] },
+    finished: false,
+    gaveUp: false,
+    answers: null,
+    startedAt: room.startedAt || null,
+    finishedAt: room.finishedAt || null,
+  };
+}
+
+function roomState(room, viewer) {
+  const info = roomInfo(room, viewer);
+  if (room.mode === 'race') {
+    const base = room.puzzle ? stateOf(room.puzzle) : roomBaseState(room);
+    return {
+      ...base,
+      finished: room.phase === 'done' || Boolean(base.finished),
+      gaveUp: Boolean(base.gaveUp),
+      room: info,
+    };
+  }
+  const cells = [];
+  for (let r = 0; r < SIZE; r += 1) {
+    for (let c = 0; c < SIZE; c += 1) {
+      const ch = room.board.get(`${r},${c}`) || '';
+      cells.push({ r, c, ch, given: false, filled: Boolean(ch) });
+    }
+  }
+  return {
+    ...roomBaseState(room),
+    rows: SIZE,
+    cols: SIZE,
+    cells,
+    filledCount: room.board.size,
+    finished: room.phase === 'done',
+    room: info,
+  };
+}
+
+function roomNextHost(room) {
+  const next = activeRoomPlayers(room)[0];
+  room.hostId = next ? next.id : null;
+}
+
+function roomStart(room) {
+  if (room.mode === 'race') room.puzzle = buildPuzzle();
+  else room.board = new Map();
+  room.phase = 'playing';
+  room.contributors = new Map();
+  room.startedAt = Date.now();
+  room.finishedAt = null;
+}
+
+function roomGenerateNext(room) {
+  if (room.mode === 'race') room.puzzle = buildPuzzle();
+  else room.board = new Map();
+  room.phase = 'playing';
+  room.contributors = new Map();
+  room.startedAt = Date.now();
+  room.finishedAt = null;
+}
+
+function validFreeCells(room, cells) {
+  if (!Array.isArray(cells) || cells.length < 1 || cells.length > SIZE) return null;
+  const coords = [];
+  const seen = new Set();
+  for (const raw of cells) {
+    if (!Array.isArray(raw) || raw.length !== 2) return null;
+    const r = Number(raw[0]);
+    const c = Number(raw[1]);
+    if (!Number.isInteger(r) || !Number.isInteger(c)) return null;
+    if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return null;
+    const key = `${r},${c}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    coords.push([r, c]);
+  }
+  const rows = coords.map(([r]) => r);
+  const cols = coords.map(([, c]) => c);
+  const sameRow = rows.every(r => r === rows[0]);
+  const sameCol = cols.every(c => c === cols[0]);
+  if (!sameRow && !sameCol) return null;
+  if (sameRow) {
+    const min = Math.min(...cols);
+    const max = Math.max(...cols);
+    if (max - min + 1 !== cols.length) return null;
+  } else {
+    const min = Math.min(...rows);
+    const max = Math.max(...rows);
+    if (max - min + 1 !== rows.length) return null;
+  }
+  return coords;
+}
+
+async function handleCrossRooms(req, res, method, rest, token, body) {
+  if (rest.length === 1 && method === 'POST') {
+    const name = normalizeRoomName(body.name);
+    if (!name) throw new CrossError(400, 'bad_name', '先留一个雅号吧。');
+    if (body.mode !== 'race' && body.mode !== 'free') throw new CrossError(400, 'bad_mode', '模式不对。');
+    const code = makeRoomCode();
+    const player = {
+      id: makePlayerId(), name, token, joinedAt: Date.now(), left: false,
+    };
+    const room = {
+      code,
+      mode: body.mode,
+      hostId: player.id,
+      phase: 'lobby',
+      players: [player],
+      contributors: new Map(),
+      puzzle: null,
+      board: new Map(),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      startedAt: null,
+      finishedAt: null,
+    };
+    rooms.set(code, room);
+    return sendJson(res, 201, { state: roomState(room, player) });
+  }
+
+  const code = rest[1];
+  const room = requireRoom(code);
+
+  if (rest.length === 2 && method === 'GET') {
+    const player = requireRoomPlayer(room, token);
+    return sendJson(res, 200, { state: roomState(room, player) });
+  }
+
+  if (rest.length === 3 && method === 'POST') {
+    const action = rest[2];
+    if (action === 'join') {
+      const name = normalizeRoomName(body.name);
+      if (!name) throw new CrossError(400, 'bad_name', '先留一个雅号吧。');
+      const existing = roomPlayerByToken(room, token);
+      if (existing) {
+        existing.left = false;
+        if (!existing.name) existing.name = name;
+        room.updatedAt = Date.now();
+        return sendJson(res, 200, { state: roomState(room, existing) });
+      }
+      if (activeRoomPlayers(room).some(p => p.name === name)) {
+        throw new CrossError(409, 'name_taken', '这个雅号已经有人用了。');
+      }
+      if (activeRoomPlayers(room).length >= MAX_ROOM_PLAYERS) {
+        throw new CrossError(409, 'room_full', '这一席坐满了。');
+      }
+      const player = {
+        id: makePlayerId(), name, token, joinedAt: Date.now(), left: false,
+      };
+      room.players.push(player);
+      room.updatedAt = Date.now();
+      return sendJson(res, 200, { state: roomState(room, player) });
+    }
+
+    const player = requireRoomPlayer(room, token);
+
+    if (action === 'leave') {
+      player.left = true;
+      if (room.hostId === player.id) roomNextHost(room);
+      if (activeRoomPlayers(room).length === 0) {
+        rooms.delete(room.code);
+        return sendJson(res, 200, { left: true });
+      }
+      room.updatedAt = Date.now();
+      return sendJson(res, 200, { left: true });
+    }
+
+    if (action === 'start') {
+      if (room.hostId !== player.id) throw new CrossError(403, 'not_host', '只有席主能开这一局。');
+      if (room.phase !== 'lobby') throw new CrossError(409, 'started', '这一局已经开始了。');
+      roomStart(room);
+      room.updatedAt = Date.now();
+      return sendJson(res, 200, { state: roomState(room, player) });
+    }
+
+    if (action === 'next') {
+      roomGenerateNext(room);
+      room.updatedAt = Date.now();
+      return sendJson(res, 200, { state: roomState(room, player) });
+    }
+
+    if (action === 'end') {
+      if (room.phase === 'lobby') throw new CrossError(409, 'not_playing', '还没开始。');
+      room.phase = 'done';
+      room.finishedAt = Date.now();
+      room.updatedAt = Date.now();
+      return sendJson(res, 200, { state: roomState(room, player) });
+    }
+
+    if (room.mode === 'race') {
+      if (action === 'guess') {
+        if (room.phase !== 'playing' || !room.puzzle) throw new CrossError(409, 'not_playing', '现在不能猜。');
+        const puzzle = room.puzzle;
+        if (puzzle.finished) throw new CrossError(409, 'finished', '这一局已经结束了。');
+        const text = normalizeGuess(body.text);
+        if (!text) throw new CrossError(400, 'empty_guess', '写一句诗。');
+        room.contributors.set(player.id, player.name);
+        puzzle.guesses += 1;
+        let entry = puzzle.entries.find(e => e.text === text);
+        if (!entry) {
+          const chars = [...text];
+          entry = puzzle.entries.find(e => !e.filled && e.text.length === text.length
+            && [...e.text].filter((ch, i) => ch !== chars[i]).length === 1);
+        }
+        let message;
+        let correct = false;
+        if (!entry) {
+          puzzle.wrong += 1;
+          message = '题里没有这一句。';
+        } else if (entry.filled) {
+          message = '这一句已经填过了。';
+        } else {
+          for (const [r, c] of entry.coords) {
+            puzzle.filled.add(`${r},${c}`);
+            puzzle.solved.add(`${r},${c}`);
+          }
+          entry.filled = true;
+          correct = true;
+          message = '填上了：' + entry.text + (entry.text !== text ? '（已按原句更正）' : '');
+          const blanks = [...puzzle.cellChars.keys()].filter(k => !puzzle.given.get(k));
+          if (blanks.every(k => puzzle.filled.has(k))) {
+            puzzle.finished = true;
+            puzzle.finishedAt = Date.now();
+            room.phase = 'done';
+            room.finishedAt = Date.now();
+            message = '全部填完。';
+          }
+        }
+        room.updatedAt = Date.now();
+        return sendJson(res, 200, { state: roomState(room, player), correct, message });
+      }
+
+      if (action === 'giveup') {
+        if (room.phase !== 'playing' || !room.puzzle) throw new CrossError(409, 'not_playing', '现在不能放弃。');
+        const puzzle = room.puzzle;
+        if (puzzle.finished) throw new CrossError(409, 'finished', '这一局已经结束了。');
+        room.contributors.set(player.id, player.name);
+        puzzle.finished = true;
+        puzzle.gaveUp = true;
+        for (const e of puzzle.entries) {
+          e.filled = true;
+          for (const [r, c] of e.coords) puzzle.filled.add(`${r},${c}`);
+        }
+        puzzle.finishedAt = Date.now();
+        room.phase = 'done';
+        room.finishedAt = Date.now();
+        room.updatedAt = Date.now();
+        return sendJson(res, 200, { state: roomState(room, player) });
+      }
+    }
+
+    if (room.mode === 'free' && action === 'fill') {
+      if (room.phase !== 'playing') throw new CrossError(409, 'not_playing', '现在不能落笔。');
+      const coords = validFreeCells(room, body.cells);
+      if (!coords) throw new CrossError(400, 'bad_cells', '只能横着或竖着选连续的一串格子。');
+      const text = normalizeGuess(body.text);
+      if (!text) throw new CrossError(400, 'empty_text', '写一句诗。');
+      if ([...text].length !== coords.length) {
+        throw new CrossError(400, 'length_mismatch', '字数和格子数不一样。');
+      }
+      const chars = [...text];
+      for (let i = 0; i < coords.length; i += 1) {
+        const [r, c] = coords[i];
+        const existing = room.board.get(`${r},${c}`);
+        if (existing && existing !== chars[i]) {
+          throw new CrossError(409, 'conflict', '和已填的字冲突了。');
+        }
+      }
+      for (let i = 0; i < coords.length; i += 1) {
+        const [r, c] = coords[i];
+        room.board.set(`${r},${c}`, chars[i]);
+      }
+      room.contributors.set(player.id, player.name);
+      room.updatedAt = Date.now();
+      return sendJson(res, 200, { state: roomState(room, player), message: '落笔了。' });
+    }
+  }
+
+  throw new CrossError(404, 'not_found', '没有这个动作。');
+}
+
 export async function handleCrossGame(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean);
   if (parts[1] !== 'cross') return false;
@@ -491,6 +853,11 @@ export async function handleCrossGame(req, res, url) {
       token = body.token || '';
     }
     if (!validToken(token)) throw new CrossError(400, 'bad_token', '凭证丢了，刷新页面再试。');
+
+    if (rest[0] === 'rooms') {
+      await handleCrossRooms(req, res, method, rest, token, body);
+      return true;
+    }
 
     if (rest[0] === 'start' && method === 'POST') {
       const puzzle = buildPuzzle();
