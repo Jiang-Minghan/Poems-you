@@ -16,6 +16,13 @@ const app = {
   lastSig: '',
 };
 
+const RULES = `<h3>怎么玩</h3>
+<p><b>单人闯关</b>：整张盘由 56 句诗词横竖交叉组成，交叉格会先给出，其余空格只给少量提示字。按看到的字猜出整句，输入整句即可填上；允许一个错字，系统会按原句更正。猜完或放弃后可以保存图片；放弃会把答案填满盘面。</p>
+<p><b>多人闯关</b>：席主开席后把邀请码发给朋友，入席后一起看同一张盘。开局后仍可加入或离席。每个人都可以猜句、放弃、结束游戏或开下一局；填出率、猜测次数和错次数全席共算。保存图片会列出本局参与者。</p>
+<p><b>多人自由</b>：同一张 24×24 空白盘，没有预设答案。按住拖动选一串横向或竖向的格子，输入同样字数的诗句即可落笔，不校验诗句是否正确。选中的格子可以穿过别人已填的字，只要对应位置的字相同就无冲突；不同则会被拒绝。</p>
+<p>多人自由里每个人都可以填写、结束这一局、开下一局、保存图片和离席。保存图片顶部写着“纵横捭阖，共写江山”，下方列出真正在棋盘上填过字的玩家；中途离席但填过字的人也会保留。</p>
+<p>邀请码就是同一席的钥匙：把链接发给朋友即可，刷新页面不会丢掉席位。</p>`;
+
 const $ = sel => document.querySelector(sel);
 
 function esc(value) {
@@ -51,6 +58,7 @@ function boot() {
   app.token = load('sg.cross.token') || newToken();
   store('sg.cross.token', app.token);
   app.name = load('sg.cross.name') || load('sg.name') || '';
+  $('#how')?.addEventListener('click', openRules);
   const params = new URLSearchParams(location.search);
   const roomParam = params.get('room');
   if (roomParam) app.pendingRoom = roomParam.toUpperCase();
@@ -923,6 +931,16 @@ function saveImage() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1200);
   }, 'image/png');
+}
+
+function openRules() {
+  const mask = document.createElement('div');
+  mask.className = 'rules-mask';
+  mask.innerHTML = `<div class="rules-box" role="dialog" aria-modal="true">${RULES}<div class="rules-close"><button class="primary" type="button">知道了</button></div></div>`;
+  mask.addEventListener('click', event => {
+    if (event.target === mask || event.target.closest('.rules-close')) mask.remove();
+  });
+  document.body.appendChild(mask);
 }
 
 boot();

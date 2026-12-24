@@ -64,6 +64,14 @@
     .answers { font-size: 12.5px; color: var(--soft); margin: 6px 0 0; padding-left: 18px; }
     .preview { width: 100%; max-width: 760px; border-radius: 10px; display: block; margin: 8px auto 0; box-shadow: 0 14px 36px -24px rgba(40,30,26,0.6); }
     .foot { text-align: center; color: var(--soft); font-size: 11px; margin-top: 20px; }
+    .top-links { display: flex; align-items: center; gap: 14px; }
+    .link-btn { background: transparent; border: 0; height: auto; padding: 0; color: var(--accent); font-size: 14px; cursor: pointer; font-family: inherit; }
+    .rules-mask { position: fixed; inset: 0; background: rgba(40,30,26,0.36); display: grid; place-items: center; padding: 18px; z-index: 50; }
+    .rules-box { width: min(100%, 600px); max-height: 82vh; overflow: auto; background: #fbf6f2; border-radius: 14px; padding: 20px 22px; box-shadow: 0 24px 60px -30px rgba(40,30,26,0.5); }
+    .rules-box h3 { margin: 0 0 10px; font-size: 17px; letter-spacing: 0.1em; color: var(--ink); }
+    .rules-box p { margin: 0 0 10px; font-size: 12.5px; color: var(--soft); }
+    .rules-box b { color: var(--ink); font-weight: 600; }
+    .rules-close { margin-top: 12px; }
     @media (max-width: 520px) { .cell { width: 27px; height: 27px; font-size: 16px; } .board-wrap { margin: 0 -8px; padding: 6px 8px; } }
   </style>
 </head>
@@ -71,11 +79,11 @@
   <div class="wrap">
     <div class="top">
       <div class="brand">诗在必得<small>POEMS &amp; YOU</small></div>
-      <a href="/">回主页</a>
+      <div class="top-links"><button class="link-btn" id="how" type="button">怎么玩</button><a href="/">回主页</a></div>
     </div>
     <main id="app"></main>
     <p class="foot">诗光与你 · 同席成诗</p>
   </div>
-  <script type="module" src="/cross.js?v=20261221"></script>
+  <script type="module" src="/cross.js?v=20261224"></script>
 </body>
 </html>
