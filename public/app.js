@@ -1834,12 +1834,12 @@ async function copyText(text) {
 function openHelp() {
   const rules = `
     <ul class="modal-rules">
-      <li><span class="rule-num">1</span><span>席主选五言或七言，写下完整一联，整联连续写在一个输入框里。其余人各猜完整一联，标点与空格会被洗净。席主不猜自己的题。</span></li>
-      <li><span class="rule-num">2</span><span>每落一联，整联一起判色：<b>× 无此字</b>，<b>◐ 有字但错位</b>，<b>✓ 字位皆对</b>。字出现在另一句、位置不同也会标 ◐；两句都全对才算猜中。</span></li>
-      <li><span class="rule-num">3</span><span>每人猜测次数不限。猜中或放弃会结束你自己的本局；所有猜题人都结束，或席主强制结束，本局才结束。席主强制结束时，若已有人猜中，第一个猜中的人接任席主；否则席主不变。</span></li>
-      <li><span class="rule-num">4</span><span>已结束的人可以查看任何人的落笔；还在猜的人只能查看还在猜的人的落笔。放弃会立刻看到答案。</span></li>
+      <li><span class="rule-num">1</span><span>席主选五言或七言，藏下完整一联，其余人各猜此联，标点与空格会被洗净。席主不猜自己的题。</span></li>
+      <li><span class="rule-num">2</span><span>每落一联，整联一起判色：×无此字，◐ 有字但错位，✓ 字位皆对。两句都全对才算猜中。</span></li>
+      <li><span class="rule-num">3</span><span>每人猜测次数不限。猜中或放弃会结束你自己的本局；所有猜题人都结束，或席主强制结束，本局结束。席主强制结束时，若已有人猜中，第一个猜中的人接任席主；否则席主不变。</span></li>
+      <li><span class="rule-num">4</span><span>已结束的人可以查看任何人的猜测历史；还在猜的人只能查看还在猜的人的落笔。放弃会立刻看到答案。</span></li>
       <li><span class="rule-num">5</span><span>邀请码是同一席的钥匙，把入席链接发给朋友即可。开局前席主可以把出题权交给别人。</span></li>
-      <li><span class="rule-num">6</span><span>单人练习没有席主交接：诗灵一直出题，猜中或放弃后点「请诗灵再出一联」继续。</span></li>
+      <li><span class="rule-num">6</span><span>单人练习没有席主交接，猜中或放弃后点「请诗灵再出一联」继续。</span></li>
     </ul>
     <div class="modal-legend">
       <span class="legend-pair"><span class="mini-tile absent">×</span> 无此字</span>
