@@ -182,7 +182,7 @@ function layoutOnce() {
             // 长度倾向：大多数句子落在 5-7 字（长句不再因字多占便宜，短句也不过度集中）；
             // 评分按字长归一，随机项留出选择空间，最近出现过多的句子降权。
             const lenBias = len >= 5 && len <= 7 ? 0 : -0.08;
-            const score = overlap / text.length + lenBias + Math.random() * 0.9 - heat * 0.02;
+            const score = overlap / text.length + lenBias + Math.random() * 0.9 - heat * 0.2;
             if (score > bestScore) {
               bestScore = score;
               bestCand = { text, dir, r: nr, c: nc, overlap, fresh };
