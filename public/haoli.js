@@ -179,7 +179,7 @@ function renderLobby(st) {
             <p>邀请码 <span class="code">${esc(st.code)}</span></p>
       <h2>席间</h2>
       <ul class="players">
-        ${st.players.map(p => `<li><span class="dot"></span>${esc(p.name)}${p.isHost ? ' <span class="tag">席主</span>' : ''}${isHost && !p.isHost ? ` <button class="kick-btn" type="button" data-kick="${p.id}">踢</button>` : ''}</li>`).join('')}
+        ${st.players.map((p, idx) => `<li><span class="dot"></span>${esc(p.name)}${p.isHost ? ' <span class="tag">席主</span>' : ''}${isHost && !p.isHost ? ` <button class="kick-btn" type="button" data-kick="${p.id}">踢</button>` : ''}${p.id === app.me && st.players.length > 1 ? ` <button class="order-btn" type="button" data-move="up" ${idx === 0 ? 'disabled' : ''}>向前</button><button class="order-btn" type="button" data-move="down" ${idx === st.players.length - 1 ? 'disabled' : ''}>向后</button>` : ''}</li>`).join('')}
       </ul>
       <p class="status">已入席 ${st.players.length} 人${isHost && st.players.length < 2 ? '，还需 ' + (2 - st.players.length) + ' 人' : ''}</p>
       <div class="row">
@@ -222,6 +222,25 @@ async function kickPlayer(playerId) {
     render();
   } catch {
     // 踢人时不弹任何提示
+  } finally {
+    app.busy = false;
+  }
+}
+
+async function moveOrder(direction) {
+  if (app.busy) return;
+  app.busy = true;
+  try {
+    const data = await api('/api/haoli/rooms/' + encodeURIComponent(app.code) + '/move', {
+      method: 'POST',
+      body: JSON.stringify({ token: app.token, direction }),
+    });
+    app.state = data.state;
+    app.error = '';
+    render();
+  } catch (err) {
+    app.error = err.message;
+    render();
   } finally {
     app.busy = false;
   }
@@ -388,6 +407,8 @@ document.addEventListener('click', event => {
   if (event.target?.id === 'leave') leaveGame();
   const kickBtn = event.target?.closest?.('[data-kick]');
   if (kickBtn) kickPlayer(kickBtn.dataset.kick);
+  const moveBtn = event.target?.closest?.('[data-move]');
+  if (moveBtn) moveOrder(moveBtn.dataset.move);
 });
 
 boot();

@@ -287,6 +287,7 @@ async function handleHaoli(req, res, url, parts) {
     const player = { id: makeId(), name, token: body.token, joinedAt: now(), left: false };
     room.players.push(player);
     room.hostId = player.id;
+    room.order = [player.id];
     return sendJson(res, 201, { state: haoliState(room, player), you: { id: player.id, name: player.name } });
   }
 
@@ -300,7 +301,9 @@ async function handleHaoli(req, res, url, parts) {
     if (existing) {
       existing.left = false;
       // 观战席重连（刷新）时不能被加进写作顺序，否则会占掉当前回合却写不了。
-      if (room.phase === 'writing' && !existing.spectator && !room.order.includes(existing.id)) {
+      if (room.phase === 'lobby' && !room.order.includes(existing.id)) {
+        room.order.push(existing.id);
+      } else if (room.phase === 'writing' && !existing.spectator && !room.order.includes(existing.id)) {
         room.order.push(existing.id);
       }
       return sendJson(res, 200, { state: haoliState(room, existing), you: { id: existing.id, name: existing.name } });
@@ -316,6 +319,7 @@ async function handleHaoli(req, res, url, parts) {
     }
     const player = { id: makeId(), name, token: body.token, joinedAt: now(), left: false, spectator: joiningAsSpectator };
     room.players.push(player);
+    if (room.phase === 'lobby' && !room.order.includes(player.id)) room.order.push(player.id);
     room.updatedAt = now();
     return sendJson(res, 200, { state: haoliState(room, player), you: { id: player.id, name: player.name } });
   }
@@ -335,6 +339,23 @@ async function handleHaoli(req, res, url, parts) {
     return sendJson(res, 200, { state: haoliState(room, player) });
   }
 
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'move' && method === 'POST') {
+    const room = requireRoom(haoliRooms, rest[1]);
+    const body = await readJson(req);
+    const player = requirePlayer(room, body.token);
+    if (room.phase !== 'lobby') throw new GameError(409, 'started', '开局后不能再调整顺序。');
+    const idx = room.order.indexOf(player.id);
+    if (idx < 0) throw new GameError(409, 'not_in_order', '你不在写作顺序里。');
+    const delta = body.direction === 'up' ? -1 : body.direction === 'down' ? 1 : 0;
+    if (!delta) throw new GameError(400, 'bad_direction', '方向不对。');
+    const target = idx + delta;
+    if (target >= 0 && target < room.order.length) {
+      [room.order[idx], room.order[target]] = [room.order[target], room.order[idx]];
+    }
+    room.updatedAt = now();
+    return sendJson(res, 200, { state: haoliState(room, player) });
+  }
+
   if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'start' && method === 'POST') {
     const room = requireRoom(haoliRooms, rest[1]);
     const body = await readJson(req);
@@ -343,7 +364,12 @@ async function handleHaoli(req, res, url, parts) {
     if (room.phase === 'writing') throw new GameError(409, 'playing', '这一局还没结束。');
     const seatPlayers = activePlayers(room);
     if (seatPlayers.length < 2) throw new GameError(400, 'too_few', '至少两个人才能开席。');
-    room.order = seatPlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt).map(p => p.id);
+    const activeIds = new Set(seatPlayers.map(p => p.id));
+    const ordered = room.order.filter(id => activeIds.has(id));
+    for (const p of seatPlayers.slice().sort((a, b) => a.joinedAt - b.joinedAt)) {
+      if (!ordered.includes(p.id)) ordered.push(p.id);
+    }
+    room.order = ordered;
     room.phase = 'writing';
     room.patternBase = null;
     room.lineMode = null;
@@ -428,6 +454,7 @@ async function handleHaoli(req, res, url, parts) {
     }
     target.left = true;
     target.kicked = true;
+    if (room.phase === 'lobby') room.order = room.order.filter(id => id !== target.id);
     room.updatedAt = now();
     if (room.phase === 'writing' && !haoliCurrent(room)) haoliFinish(room);
     return sendJson(res, 200, { state: haoliState(room, player) });
@@ -438,6 +465,7 @@ async function handleHaoli(req, res, url, parts) {
     const body = await readJson(req);
     const player = requirePlayer(room, body.token);
     player.left = true;
+    if (room.phase === 'lobby') room.order = room.order.filter(id => id !== player.id);
     if (room.hostId === player.id) {
       room.hostId = nextHost(room);
     }
