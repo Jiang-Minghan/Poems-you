@@ -179,7 +179,7 @@ function renderLobby(st) {
             <p>邀请码 <span class="code">${esc(st.code)}</span></p>
       <h2>席间</h2>
       <ul class="players">
-        ${st.players.map(p => `<li><span class="dot"></span>${esc(p.name)}${p.isHost ? ' <span class="tag">席主</span>' : ''}</li>`).join('')}
+        ${st.players.map(p => `<li><span class="dot"></span>${esc(p.name)}${p.isHost ? ' <span class="tag">席主</span>' : ''}${isHost && !p.isHost ? ` <button class="kick-btn" type="button" data-kick="${p.id}">踢</button>` : ''}</li>`).join('')}
       </ul>
       <p class="status">已入席 ${st.players.length} 人${isHost && st.players.length < 2 ? '，还需 ' + (2 - st.players.length) + ' 人' : ''}</p>
       <div class="row">
@@ -209,6 +209,24 @@ async function leaveGame() {
   renderHome();
 }
 
+async function kickPlayer(playerId) {
+  if (app.busy) return;
+  app.busy = true;
+  try {
+    const data = await api('/api/haoli/rooms/' + encodeURIComponent(app.code) + '/kick', {
+      method: 'POST',
+      body: JSON.stringify({ token: app.token, playerId }),
+    });
+    app.state = data.state;
+    app.error = '';
+    render();
+  } catch {
+    // 踢人时不弹任何提示
+  } finally {
+    app.busy = false;
+  }
+}
+
 function copyInvite() {
   const link = `${location.origin}/haoli.html?room=${encodeURIComponent(app.code)}`;
   navigator.clipboard?.writeText(`来玩「诗之毫厘」：邀请码 ${app.code}\n${link}`)
@@ -224,9 +242,9 @@ function renderWriting(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>第 ${st.sentenceNo || Math.floor(st.turn / st.players.length) + 1} 句</h1>
-      <p class="status">席间：${st.players.map(p => p.name).join('、')}</p>
+      <p class="status">席间：${st.players.map(p => `${esc(p.name)}${isHost && !p.isHost ? ` <button class="kick-btn" type="button" data-kick="${p.id}">踢</button>` : ''}`).join('、')}</p>
       ${st.isSpectator ? '<p class="status">观战中</p>' : ''}
-      ${st.spectators?.length ? `<p class="status">观战：${st.spectators.map(p => esc(p.name)).join('、')}</p>` : ''}
+      ${st.spectators?.length ? `<p class="status">观战：${st.spectators.map(p => `${esc(p.name)}${isHost ? ` <button class="kick-btn" type="button" data-kick="${p.id}">踢</button>` : ''}`).join('、')}</p>` : ''}
       ${st.rhyme ? `<p class="status">韵脚：${esc(st.rhyme)}</p>` : ''}
       ${st.needRhyme ? '<p class="status">此句需要押韵</p>' : ''}
       ${st.pingze ? `<p class="status">平仄：${esc(st.pingze)}</p>` : ''}
@@ -290,6 +308,7 @@ function renderDone(st) {
   $('#app').innerHTML = `
     <section class="card">
       <h1>合诗已成</h1>
+      <p class="status">席间：${st.players.map(p => `${esc(p.name)}${isHost && !p.isHost ? ` <button class="kick-btn" type="button" data-kick="${p.id}">踢</button>` : ''}`).join('、')}</p>
             <ul class="poem">
         ${st.chain.map(item => `<li><b>${esc(item.name)}</b>：${esc(item.text)}</li>`).join('')}
       </ul>
@@ -367,6 +386,8 @@ document.addEventListener('visibilitychange', () => {
 
 document.addEventListener('click', event => {
   if (event.target?.id === 'leave') leaveGame();
+  const kickBtn = event.target?.closest?.('[data-kick]');
+  if (kickBtn) kickPlayer(kickBtn.dataset.kick);
 });
 
 boot();

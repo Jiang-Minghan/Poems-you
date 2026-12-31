@@ -113,7 +113,7 @@ function requireRoom(rooms, code) {
 
 function requirePlayer(room, token) {
   const player = playerByToken(room, token);
-  if (!player) throw new GameError(403, 'not_in_room', '你还不在这席间，重新入席吧。');
+  if (!player || player.left) throw new GameError(403, 'not_in_room', '你已不在这一席，重新入席吧。');
   return player;
 }
 
@@ -178,6 +178,7 @@ function haoliState(room, viewer) {
     code: room.code,
     hostId: room.hostId,
     hostName: (room.players.find(p => p.id === room.hostId) || {}).name || '',
+    isHost: room.hostId === viewer.id,
     phase: room.phase,
     isFirst: viewerIndex === 0,
     players: rosterIds
@@ -413,6 +414,22 @@ async function handleHaoli(req, res, url, parts) {
     room.turnPos = (current.pos + 1) % Math.max(1, room.order.length);
     room.updatedAt = now();
     if (!haoliCurrent(room)) haoliFinish(room);
+    return sendJson(res, 200, { state: haoliState(room, player) });
+  }
+
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'kick' && method === 'POST') {
+    const room = requireRoom(haoliRooms, rest[1]);
+    const body = await readJson(req);
+    const player = requirePlayer(room, body.token);
+    requireHost(room, player);
+    const target = room.players.find(p => p.id === String(body.playerId || ''));
+    if (!target || target.id === player.id || target.left) {
+      throw new GameError(400, 'bad_target', '不能踢这个人。');
+    }
+    target.left = true;
+    target.kicked = true;
+    room.updatedAt = now();
+    if (room.phase === 'writing' && !haoliCurrent(room)) haoliFinish(room);
     return sendJson(res, 200, { state: haoliState(room, player) });
   }
 
