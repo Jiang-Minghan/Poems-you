@@ -180,22 +180,23 @@ function haoliState(room, viewer) {
     hostName: (room.players.find(p => p.id === room.hostId) || {}).name || '',
     isHost: room.hostId === viewer.id,
     phase: room.phase,
-    isFirst: viewerIndex === 0,
+    isFirst: viewer.id === (room.firstId || rosterIds[0]),
     players: rosterIds
       .map(id => room.players.find(p => p.id === id))
       .filter(p => p && !p.spectator && (!p.left || p.id === viewer.id))
       .map(p => publicPlayer(room, p)),
     order: room.order.slice(),
+    orderMode: room.orderMode || 'fixed',
     turn: room.turn,
     total,
     currentPlayerId: currentId,
     isMyTurn: currentId === viewer.id,
     sentenceNo: currentId === viewer.id ? room.turns.length + 1 : null,
     lineMode: room.lineMode || null,
-    modeChoice: viewer.id === rosterIds[0] && !room.lineMode && room.turns.length === 0 && room.phase === 'writing'
+    modeChoice: viewer.id === (room.firstId || rosterIds[0]) && !room.lineMode && room.turns.length === 0 && room.phase === 'writing'
       ? ['seven', 'five', 'free']
       : null,
-    patternChoice: room.lineMode === 'seven' && viewer.id === rosterIds[0] && !room.patternBase
+    patternChoice: room.lineMode === 'seven' && viewer.id === (room.firstId || rosterIds[0]) && !room.patternBase
       && room.turns.length <= 1 && room.phase === 'writing'
       ? ['A', 'B']
       : null,
@@ -236,7 +237,34 @@ function haoliExpected(room, lineNo) {
   return { key, relation, text: HAOLI_PINGZE[key] };
 }
 
+function haoliPickRandom(room) {
+  const slots = [];
+  for (const id of room.order) {
+    const owner = room.players.find(p => p.id === id);
+    if (!owner || owner.left || owner.spectator) continue;
+    const count = room.turns.filter(turn => turn.playerId === id).length;
+    for (let i = count; i < 4; i += 1) slots.push(id);
+  }
+  if (!slots.length) return null;
+  return slots[crypto.randomInt(slots.length)];
+}
+
 function haoliCurrent(room) {
+  if (room.orderMode === 'random') {
+    let owner = room.players.find(p => p.id === room.currentId);
+    let count = room.currentId
+      ? room.turns.filter(turn => turn.playerId === room.currentId).length
+      : 4;
+    if (!owner || owner.left || owner.spectator || count >= 4) {
+      room.currentId = haoliPickRandom(room);
+      owner = room.players.find(p => p.id === room.currentId);
+      count = room.currentId
+        ? room.turns.filter(turn => turn.playerId === room.currentId).length
+        : 4;
+    }
+    if (!room.currentId || !owner || count >= 4) return null;
+    return { id: room.currentId, pos: Math.max(0, room.order.indexOf(room.currentId)) };
+  }
   const n = room.order.length;
   if (!n) return null;
   for (let i = 0; i < n; i += 1) {
@@ -277,6 +305,8 @@ async function handleHaoli(req, res, url, parts) {
       phase: 'lobby',
       players: [],
       order: [],
+      orderMode: 'fixed',
+      currentId: null,
       theme: null,
       turns: [],
       turn: 0,
@@ -299,13 +329,24 @@ async function handleHaoli(req, res, url, parts) {
     if (!validToken(body.token)) throw new GameError(400, 'bad_token', '入席凭证丢了，刷新页面再试。');
     const existing = playerByToken(room, body.token);
     if (existing) {
-      existing.left = false;
-      // 观战席重连（刷新）时不能被加进写作顺序，否则会占掉当前回合却写不了。
-      if (room.phase === 'lobby' && !room.order.includes(existing.id)) {
-        room.order.push(existing.id);
-      } else if (room.phase === 'writing' && !existing.spectator && !room.order.includes(existing.id)) {
-        room.order.push(existing.id);
+      if (room.players.some(p => p.id !== existing.id && p.name === name)) {
+        throw new GameError(409, 'name_taken', '这个雅号已经有人用了。');
       }
+      if (existing.name !== name) {
+        existing.name = name;
+        for (const turn of room.turns) {
+          if (turn.playerId === existing.id) turn.name = name;
+        }
+      }
+      existing.left = false;
+      if (room.phase === 'lobby') {
+        existing.spectator = false;
+        if (!room.order.includes(existing.id)) room.order.push(existing.id);
+      } else {
+        // 开局后能写的只有开局瞬间在席间的人；其余重进者一律观战。
+        existing.spectator = !room.order.includes(existing.id);
+      }
+      room.updatedAt = now();
       return sendJson(res, 200, { state: haoliState(room, existing), you: { id: existing.id, name: existing.name } });
     }
     if (room.players.some(p => p.name === name)) throw new GameError(409, 'name_taken', '这个雅号已经有人用了。');
@@ -356,6 +397,20 @@ async function handleHaoli(req, res, url, parts) {
     return sendJson(res, 200, { state: haoliState(room, player) });
   }
 
+  if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'order' && method === 'POST') {
+    const room = requireRoom(haoliRooms, rest[1]);
+    const body = await readJson(req);
+    const player = requirePlayer(room, body.token);
+    requireHost(room, player);
+    if (room.phase !== 'lobby') throw new GameError(409, 'started', '开局后不能再改顺序模式。');
+    if (body.mode !== 'fixed' && body.mode !== 'random') {
+      throw new GameError(400, 'bad_mode', '顺序模式不对。');
+    }
+    room.orderMode = body.mode;
+    room.updatedAt = now();
+    return sendJson(res, 200, { state: haoliState(room, player) });
+  }
+
   if (rest.length === 3 && rest[0] === 'rooms' && rest[2] === 'start' && method === 'POST') {
     const room = requireRoom(haoliRooms, rest[1]);
     const body = await readJson(req);
@@ -377,6 +432,8 @@ async function handleHaoli(req, res, url, parts) {
     room.turns = [];
     room.turn = 0;
     room.turnPos = 0;
+    room.currentId = room.orderMode === 'random' ? haoliPickRandom(room) : null;
+    room.firstId = room.orderMode === 'random' ? room.currentId : (room.order[0] || null);
     room.startedAt = now();
     room.updatedAt = now();
     return sendJson(res, 200, { state: haoliState(room, player) });
@@ -388,7 +445,7 @@ async function handleHaoli(req, res, url, parts) {
     const player = requirePlayer(room, body.token);
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
     if (room.lineMode) throw new GameError(409, 'mode_set', '字数已经定了。');
-    if (room.turns.length !== 0 || room.order[0] !== player.id) {
+    if (room.turns.length !== 0 || (room.firstId || room.order[0]) !== player.id) {
       throw new GameError(409, 'not_your_turn', '现在不能选字数。');
     }
     if (!['seven', 'five', 'free'].includes(body.mode)) throw new GameError(400, 'bad_mode', '字数选错了。');
@@ -404,7 +461,7 @@ async function handleHaoli(req, res, url, parts) {
     if (room.phase !== 'writing') throw new GameError(409, 'not_playing', '现在不在写诗。');
     if (room.lineMode !== 'seven') throw new GameError(409, 'no_pingze', '这一局不提示平仄。');
     if (room.patternBase) throw new GameError(409, 'pattern_set', '起句平仄已经定了。');
-    if (room.turns.length > 1 || room.order[0] !== player.id) {
+    if (room.turns.length > 1 || (room.firstId || room.order[0]) !== player.id) {
       throw new GameError(409, 'not_your_turn', '现在不能选平仄。');
     }
     if (body.pattern !== 'A' && body.pattern !== 'B') throw new GameError(400, 'bad_pattern', '平仄选错了。');
@@ -437,7 +494,11 @@ async function handleHaoli(req, res, url, parts) {
     }
     room.turns.push({ playerId: player.id, name: player.name, text, at: now() });
     room.turn += 1;
-    room.turnPos = (current.pos + 1) % Math.max(1, room.order.length);
+    if (room.orderMode === 'random') {
+      room.currentId = haoliPickRandom(room);
+    } else {
+      room.turnPos = (current.pos + 1) % Math.max(1, room.order.length);
+    }
     room.updatedAt = now();
     if (!haoliCurrent(room)) haoliFinish(room);
     return sendJson(res, 200, { state: haoliState(room, player) });

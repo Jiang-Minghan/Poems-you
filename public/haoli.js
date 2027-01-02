@@ -179,8 +179,10 @@ function renderLobby(st) {
             <p>邀请码 <span class="code">${esc(st.code)}</span></p>
       <h2>席间</h2>
       <ul class="players">
-        ${st.players.map((p, idx) => `<li><span class="dot"></span>${esc(p.name)}${p.isHost ? ' <span class="tag">席主</span>' : ''}${isHost && !p.isHost ? ` <button class="kick-btn" type="button" data-kick="${p.id}">踢</button>` : ''}${p.id === app.me && st.players.length > 1 ? ` <button class="order-btn" type="button" data-move="up" ${idx === 0 ? 'disabled' : ''}>向前</button><button class="order-btn" type="button" data-move="down" ${idx === st.players.length - 1 ? 'disabled' : ''}>向后</button>` : ''}</li>`).join('')}
+        ${st.players.map((p, idx) => `<li><span class="dot"></span>${esc(p.name)}${p.isHost ? ' <span class="tag">席主</span>' : ''}${isHost && !p.isHost ? ` <button class="kick-btn" type="button" data-kick="${p.id}">踢</button>` : ''}${st.orderMode !== 'random' && p.id === app.me && st.players.length > 1 ? ` <button class="order-btn" type="button" data-move="up" ${idx === 0 ? 'disabled' : ''}>向前</button><button class="order-btn" type="button" data-move="down" ${idx === st.players.length - 1 ? 'disabled' : ''}>向后</button>` : ''}</li>`).join('')}
       </ul>
+      <p class="status">写诗顺序：${st.orderMode === 'random' ? '随机顺序' : '固定顺序'}</p>
+      ${isHost ? `<div class="row"><button class="${st.orderMode === 'fixed' ? 'primary' : ''}" data-order="fixed" type="button">固定顺序模式</button><button class="${st.orderMode === 'random' ? 'primary' : ''}" data-order="random" type="button">随机顺序模式</button></div>` : ''}
       <p class="status">已入席 ${st.players.length} 人${isHost && st.players.length < 2 ? '，还需 ' + (2 - st.players.length) + ' 人' : ''}</p>
       <div class="row">
         ${isHost ? `<button class="primary" id="start" ${st.players.length < 2 ? 'disabled' : ''}>开始游戏</button>` : ''}
@@ -234,6 +236,25 @@ async function moveOrder(direction) {
     const data = await api('/api/haoli/rooms/' + encodeURIComponent(app.code) + '/move', {
       method: 'POST',
       body: JSON.stringify({ token: app.token, direction }),
+    });
+    app.state = data.state;
+    app.error = '';
+    render();
+  } catch (err) {
+    app.error = err.message;
+    render();
+  } finally {
+    app.busy = false;
+  }
+}
+
+async function setOrderMode(mode) {
+  if (app.busy) return;
+  app.busy = true;
+  try {
+    const data = await api('/api/haoli/rooms/' + encodeURIComponent(app.code) + '/order', {
+      method: 'POST',
+      body: JSON.stringify({ token: app.token, mode }),
     });
     app.state = data.state;
     app.error = '';
@@ -409,6 +430,8 @@ document.addEventListener('click', event => {
   if (kickBtn) kickPlayer(kickBtn.dataset.kick);
   const moveBtn = event.target?.closest?.('[data-move]');
   if (moveBtn) moveOrder(moveBtn.dataset.move);
+  const orderBtn = event.target?.closest?.('[data-order]');
+  if (orderBtn) setOrderMode(orderBtn.dataset.order);
 });
 
 boot();
